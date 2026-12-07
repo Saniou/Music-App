@@ -607,6 +607,14 @@ export const usePlayer = create((set, get) => {
     ambientOpen: false,
     toggleAmbient: () => set((st) => ({ ambientOpen: !st.ambientOpen })),
 
+    // The song's music video behind the UI (components/musicVideo.jsx).
+    videoOn: readUiState().videoOn ?? true,
+    toggleVideo: () => {
+      const videoOn = !get().videoOn;
+      set({ videoOn });
+      writeUiState({ videoOn });
+    },
+
     // Desktop notification for each new song while the tab is in the background (usePlayback).
     songNotifications: readUiState().songNotifications ?? false,
     toggleSongNotifications: async () => {

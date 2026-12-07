@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>html,body,iframe{margin:0;width:100%;height:100%;border:0;overflow:hidden;background:#000}</style>
+<iframe id="f" allow="autoplay; encrypted-media" title=""></iframe>
+<script>
+  // Relay between components/musicVideo.jsx and the YouTube embed. YouTube refuses most music videos
+  // when the embedding page is an IP like 127.0.0.1 (which Spotify's dev redirect requires), so the
+  // app loads this page from "localhost" in dev; elsewhere it runs on the app's own origin.
+  const Y = "https://www.youtube-nocookie.com";
+  const f = document.getElementById("f");
+  const path = location.hash.slice(1);
+  const parentOrigin = document.referrer ? new URL(document.referrer).origin : null;
+  if (/^[\w-]{11}\?[\w=&.%-]*$/.test(path) && parentOrigin) {
+    f.src = `${Y}/embed/${path}`;
+    f.onload = () => f.contentWindow.postMessage(JSON.stringify({ event: "listening" }), Y);
+    addEventListener("message", (e) => {
+      if (e.source === parent && e.origin === parentOrigin) f.contentWindow.postMessage(e.data, Y);
+      else if (e.source === f.contentWindow && e.origin === Y) parent.postMessage(e.data, parentOrigin);
+    });
+  }
+</script>

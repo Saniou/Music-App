@@ -10,6 +10,7 @@ import { coverUrl, currentPosition, formatTime } from "@/lib/playback";
 import useCoverColors from "@/hooks/useCoverColors";
 import { activeLine, fetchLyrics, wordEnd } from "@/lib/lyrics";
 import { isJapanese, toRomaji } from "@/lib/romaji";
+import MusicVideo from "./musicVideo";
 
 const EASE = [0.22, 1, 0.36, 1];
 const IDLE_MS = 3000; // controls and cursor hide after this long without a move
@@ -200,6 +201,7 @@ const Scene = () => {
         className="absolute bottom-[5%] right-[5%] h-[45vmax] w-[45vmax] rounded-full opacity-30 mix-blend-screen transition-[background] duration-[2000ms]"
         style={{ background: `radial-gradient(circle, ${glow} 0%, transparent 60%)` }}
       />
+      <MusicVideo className="opacity-70" />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,rgba(0,0,0,0.65)_100%)]" />
 
       {/* With synced lyrics: cover and title on one side, the lines on the other (stacked on narrow

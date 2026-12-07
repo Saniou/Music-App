@@ -2,12 +2,15 @@
   "name": "music-app",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=20.9"
+  },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "dev": "node scripts/next.cjs dev",
+    "build": "node scripts/next.cjs build",
+    "start": "node scripts/next.cjs start",
     "lint": "eslint .",
-    "check": "node --no-warnings lib/playback.check.mjs"
+    "check": "node --no-warnings lib/playback.check.mjs && node --no-warnings lib/video.check.mjs"
   },
   "dependencies": {
     "autoprefixer": "10.4.14",

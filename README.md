@@ -1,38 +1,60 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Musify
 
-## Getting Started
+A Spotify player with its own look: CD-style now playing, a track timeline, synced lyrics, an
+ambient full-screen mode and the song's music video playing behind it all.
 
-First, run the development server:
+Next.js 16 (pages router) · NextAuth (Spotify) · Zustand · Tailwind · Framer Motion.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-```
+## Run locally
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Needs Node 20.9+ and a Spotify app from the [dashboard](https://developer.spotify.com/dashboard).
+Listening in the browser needs Spotify Premium.
 
-You can start editing the page by modifying `pages/index.js`. The page auto-updates as you edit the file.
+1. In the Spotify app's settings add the Redirect URI
+   `http://127.0.0.1:3000/api/auth/callback/spotify`
+   (Spotify doesn't accept `localhost` for http redirects, hence the IP.)
+2. Copy `.env.example` to `.env.local` and fill it in. Generate `NEXTAUTH_SECRET` with
+   `openssl rand -base64 32`.
+3. Install and start:
 
-[API routes](https://nextjs.org/docs/api-routes/introduction) can be accessed on [http://localhost:3000/api/hello](http://localhost:3000/api/hello). This endpoint can be edited in `pages/api/hello.js`.
+   ```bash
+   npm install
+   npm run dev      # development, with hot reload
+   # or the production build:
+   npm run build
+   npm start
+   ```
 
-The `pages/api` directory is mapped to `/api/*`. Files in this directory are treated as [API routes](https://nextjs.org/docs/api-routes/introduction) instead of React pages.
+4. Open http://localhost:3000. It forwards you to http://127.0.0.1:3000, the address sign-in works on.
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+`npm run lint` and `npm run check` (small logic self-checks) should both pass before a deploy.
 
-## Learn More
+## Deploy (Vercel)
 
-To learn more about Next.js, take a look at the following resources:
+1. Import the repo in Vercel. The framework (Next.js) and the build command are detected from
+   `package.json`; nothing else to configure.
+2. Project → Settings → Environment Variables, for Production:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   | Name | Value |
+   | --- | --- |
+   | `SPOTIFY_CLIENT_ID` | from the Spotify dashboard |
+   | `SPOTIFY_CLIENT_SECRET` | from the Spotify dashboard |
+   | `NEXTAUTH_SECRET` | a new random secret (not the local one) |
+   | `NEXTAUTH_URL` | the site's address, e.g. `https://your-app.vercel.app` |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
+3. In the Spotify dashboard add the production Redirect URI:
+   `https://your-app.vercel.app/api/auth/callback/spotify`
+4. While the Spotify app is in Development Mode, only users added under **User Management** in the
+   dashboard can sign in.
 
-## Deploy on Vercel
+Sign-in only works on the host `NEXTAUTH_URL` names; visits to other aliases of the deployment are
+forwarded there.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Notes
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+- **Music videos** are found by searching YouTube's public results page (no API key), muted, and
+  synced to Spotify's playback. Videos whose owners block embedding are skipped; if nothing fits, the
+  album cover stays. Toggle with the header button or `V`.
+- **Windows:** `npm run dev/build/start` go through `scripts/next.cjs`, which runs Next from the
+  canonical spelling of the project path. A terminal opened at `d:\…` instead of `D:\…` otherwise
+  loads React twice and every page fails with "Invalid hook call".

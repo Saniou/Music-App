@@ -11,6 +11,7 @@ export const SHORTCUTS = [
   [["M"], "Mute / unmute"],
   [["L"], "Lyrics"],
   [["F"], "Ambient mode (full screen)"],
+  [["V"], "Music video background"],
   [["/"], "Search this playlist"],
   [["?"], "This help"],
   [["Esc"], "Close what's open"],

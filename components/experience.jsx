@@ -1,9 +1,9 @@
-import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
+import { forwardRef, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSession } from "next-auth/react";
 import { useShallow } from "zustand/react/shallow";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
-import { FiAlertCircle, FiBarChart2, FiList, FiLock, FiSearch, FiX } from "react-icons/fi";
+import { FiAlertCircle, FiBarChart2, FiList, FiLock, FiSearch, FiVideo, FiVideoOff, FiX } from "react-icons/fi";
 import Equalizer, { Loader } from "./equalizer";
 import Drawer from "./drawer";
 import ArtistPage from "./artistPage";
@@ -11,6 +11,7 @@ import ShortcutsHelp from "./shortcutsHelp";
 import Ambient from "./ambient";
 import PipPlayer from "./pipPlayer";
 import Lyrics from "./lyrics";
+import MusicVideo from "./musicVideo";
 import { BsPlayFill } from "react-icons/bs";
 import { coverUrl, formatTime, matchesQuery } from "@/lib/playback";
 import { playlistTotal } from "@/store/player";
@@ -41,6 +42,9 @@ const Experience = () => {
   );
   const { loadPlaylists, togglePlay, next, prev, playIndex, resumePlayback } = usePlayer.getState();
   const resume = usePlayer((s) => s.resume);
+  // The server can't read the saved choice: render its default ("on") until hydrated.
+  const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const videoOn = usePlayer((s) => s.videoOn) || !hydrated;
   const playingFrom = usePlayer((s) => s.playingFrom);
   // The full playlist object omits the count for playlists the user doesn't own; the library list has it.
   const total = usePlayer((s) => playlistTotal(s.playlists.find((p) => p.id === s.playlistId)) || playlistTotal(s.playlist));
@@ -74,6 +78,7 @@ const Experience = () => {
         "?": () => p.toggleHelp(),
         l: () => p.toggleLyrics(),
         f: () => p.toggleAmbient(),
+        v: () => p.toggleVideo(),
         m: () => p.toggleMute(),
         " ": () => p.togglePlay(),
         ArrowRight: () => (e.shiftKey ? p.seekBy(10_000) : p.next()),
@@ -114,6 +119,8 @@ const Experience = () => {
     // dvh: on phones the browser bars come and go; 100vh would push the timeline off screen.
     <div className="relative flex h-[100dvh] flex-col overflow-hidden bg-base text-white">
       <BackdropGlow url={backdrop} />
+      {/* Dimmed and softened so the player stays readable over it. */}
+      {view === "player" && <MusicVideo className="z-0 opacity-40 [&>iframe]:blur-[2px]" />}
 
       {/* Phones: the title takes the space between the buttons. sm+: it floats dead center. */}
       <header className="relative z-20 flex items-center justify-between gap-3 px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 sm:pb-5 sm:pt-[max(1.25rem,env(safe-area-inset-top))]">
@@ -123,18 +130,33 @@ const Experience = () => {
           {playlist?.name ?? "Musify"}
         </h1>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          {/* Phones: these live at the top of the profile menu instead (see TopBar). */}
+          <div className="hidden items-center gap-2 sm:flex">
           {HEADER_ACTIONS.map(([view, Icon, label]) => (
             <button
               key={view}
               onClick={() => usePlayer.getState().openDrawer(view)}
               aria-label={label}
               title={label}
-              className="rounded-full p-2.5 text-gray-300 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:p-2"
+              className="rounded-full p-2 text-gray-300 transition-colors duration-200 hover:bg-white/10 hover:text-white"
             >
               <Icon className="h-4 w-4" />
             </button>
           ))}
-          <TopBar />
+          <button
+            onClick={usePlayer.getState().toggleVideo}
+            aria-pressed={videoOn}
+            aria-label="Music video background"
+            title={`Music video: ${videoOn ? "on" : "off"} (V)`}
+            className={`rounded-full p-2 transition-colors duration-200 hover:bg-white/10 ${videoOn ? "text-white" : "text-gray-500 hover:text-white"}`}
+          >
+            {videoOn ? <FiVideo className="h-4 w-4" /> : <FiVideoOff className="h-4 w-4" />}
+          </button>
+          </div>
+          <TopBar
+            nav={HEADER_ACTIONS.map(([view, Icon, label]) => ({ label, Icon, onClick: () => usePlayer.getState().openDrawer(view) }))}
+            videoOn={videoOn}
+          />
         </div>
       </header>
       <ArtistPage />
@@ -211,6 +233,8 @@ const Experience = () => {
     </div>
   );
 };
+
+const noSubscribe = () => () => {};
 
 const HEADER_ACTIONS = [
   ["search", FiSearch, "Search Spotify"],

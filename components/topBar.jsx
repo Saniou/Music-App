@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { useSession, signOut } from "next-auth/react";
-import { FiChevronDown, FiLogOut } from "react-icons/fi";
+import { FiChevronDown, FiLogOut, FiMenu, FiVideo } from "react-icons/fi";
 import { BsBell, BsKeyboard } from "react-icons/bs";
 import { usePlayer } from "@/store/player";
 
 const noSubscribe = () => () => {};
 
-const TopBar = () => {
+const ITEM = "flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-gray-200 transition-colors duration-200 hover:bg-white/10";
+
+// Profile menu. On phones it doubles as the burger: `nav` (the header's drawer buttons) and the video
+// switch, hidden from the header there, head the menu.
+const TopBar = ({ nav = [], videoOn }) => {
   const { data: session } = useSession();
   const notifyOn = usePlayer((s) => s.songNotifications);
   // iPhone Safari has no site notifications (only home-screen apps do): no menu item there.
@@ -19,8 +23,13 @@ const TopBar = () => {
     const handleClick = (e) => {
       if (ref.current && !ref.current.contains(e.target)) setOpen(false);
     };
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
     document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   if (!session) return null;
@@ -30,6 +39,8 @@ const TopBar = () => {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-label="Menu"
         className="flex items-center gap-2 rounded-full bg-black/60 p-1 pr-2 transition-colors duration-200 hover:bg-black/80"
       >
         <span className="relative h-7 w-7 overflow-hidden rounded-full bg-elevated">
@@ -38,8 +49,9 @@ const TopBar = () => {
           )}
         </span>
         <span className="hidden text-sm font-semibold sm:inline">{name}</span>
+        <FiMenu className="h-4 w-4 text-gray-300 sm:hidden" aria-hidden />
         <FiChevronDown
-          className={`h-4 w-4 text-gray-300 transition-transform duration-200 ${
+          className={`hidden h-4 w-4 text-gray-300 transition-transform duration-200 sm:block ${
             open ? "rotate-180" : ""
           }`}
         />
@@ -47,12 +59,33 @@ const TopBar = () => {
 
       {open && (
         <div className="absolute right-0 top-11 z-30 w-52 overflow-hidden rounded-xl bg-black/60 p-1.5 shadow-2xl ring-1 ring-white/10 backdrop-blur-2xl glass-panel">
+          <div className="sm:hidden">
+            {nav.map(({ label, Icon, onClick }) => (
+              <button
+                key={label}
+                onClick={() => {
+                  setOpen(false);
+                  onClick();
+                }}
+                className={ITEM}
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </button>
+            ))}
+            <button onClick={() => usePlayer.getState().toggleVideo()} role="switch" aria-checked={videoOn} className={ITEM}>
+              <FiVideo className="h-4 w-4" />
+              Music video
+              <span className={`ml-auto h-2 w-2 rounded-full ${videoOn ? "bg-spotify" : "bg-white/20"}`} aria-hidden />
+            </button>
+            <div className="mx-2 my-1 h-px bg-white/10" />
+          </div>
           <button
             onClick={() => {
               setOpen(false);
               usePlayer.getState().toggleHelp();
             }}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-gray-200 transition-colors duration-200 hover:bg-white/10"
+            className={ITEM}
           >
             <BsKeyboard className="h-4 w-4" />
             Keyboard shortcuts
@@ -62,7 +95,7 @@ const TopBar = () => {
             onClick={() => usePlayer.getState().toggleSongNotifications()}
             role="switch"
             aria-checked={notifyOn}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-gray-200 transition-colors duration-200 hover:bg-white/10"
+            className={ITEM}
           >
             <BsBell className="h-4 w-4" />
             Song notifications
@@ -70,7 +103,7 @@ const TopBar = () => {
           </button>)}
           <button
             onClick={() => signOut({ callbackUrl: "/login" })}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-gray-200 transition-colors duration-200 hover:bg-white/10"
+            className={ITEM}
           >
             <FiLogOut className="h-4 w-4" />
             Sign out
