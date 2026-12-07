@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
-import { coverUrl } from "@/lib/playback";
+import { coverUrl, DISC_FINISH } from "@/lib/playback";
 import { FaSpotify } from "react-icons/fa";
 import { BsHeart, BsHeartFill, BsPlayFill, BsPauseFill, BsShare } from "react-icons/bs";
 import { usePlayer } from "@/store/player";
@@ -11,14 +11,6 @@ import Equalizer from "./equalizer";
 import { FiCornerUpLeft } from "react-icons/fi";
 import { TbPlayerTrackPrevFilled, TbPlayerTrackNextFilled } from "react-icons/tb";
 import PlaybackBar from "./playbackBar";
-
-// A soft sheen over a silver or a black base, like light on a CD.
-const DISC_FINISH = {
-  light:
-    "radial-gradient(circle, transparent 0 15%, rgba(255,255,255,.55) 15.5% 16.5%, transparent 17%), conic-gradient(from 30deg, #cfd2d6, #f4f5f7, #b9bdc3, #e9d9f2, #cde9f0, #f6f0d8, #c2c6cc, #f4f5f7, #cfd2d6)",
-  dark:
-    "radial-gradient(circle, transparent 0 15%, rgba(255,255,255,.14) 15.5% 16.5%, transparent 17%), conic-gradient(from 30deg, #18181b, #2e2e33, #0f0f11, #2a2533, #1c2228, #302b24, #111113, #2e2e33, #18181b)",
-};
 
 const NowPlaying = ({ track, isPlaying, onPlayPause, onNext, onPrev, hasNext, hasPrev, backTo }) => {
   const cover = track?.album?.images?.[0]?.url;

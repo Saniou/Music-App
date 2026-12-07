@@ -1,6 +1,7 @@
 import "@/styles/globals.css";
 import Head from "next/head";
 import { SessionProvider } from "next-auth/react";
+import { poppins, script } from "@/lib/fonts";
 
 export default function App({
   Component,
@@ -18,6 +19,13 @@ export default function App({
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
       </Head>
+      {/* On :root, not a wrapper div: portals (ambient mode, dialogs) render outside the app tree. */}
+      <style jsx global>{`
+        :root {
+          --font-poppins: ${poppins.style.fontFamily};
+          --font-script: ${script.style.fontFamily};
+        }
+      `}</style>
       <Component {...pageProps} />
     </SessionProvider>
   );

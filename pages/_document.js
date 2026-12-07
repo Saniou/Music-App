@@ -8,12 +8,7 @@ export default function Document() {
             "fix" it and invert small dark images like the timeline covers. */}
         <meta name="color-scheme" content="dark" />
         <meta name="darkreader-lock" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Dancing+Script:wght@600;700&display=swap"
-          rel="stylesheet"
-        />
+        {/* Fonts: lib/fonts.js (next/font, self-hosted). */}
       </Head>
       <body className="bg-base">
         <Main />

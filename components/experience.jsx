@@ -2,26 +2,28 @@ import { forwardRef, useEffect, useMemo, useRef, useState, useSyncExternalStore 
 import { useSession } from "next-auth/react";
 import { useShallow } from "zustand/react/shallow";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
 import { FiAlertCircle, FiBarChart2, FiList, FiLock, FiSearch, FiVideo, FiVideoOff, FiX } from "react-icons/fi";
 import Equalizer, { Loader } from "./equalizer";
-import Drawer from "./drawer";
-import ArtistPage from "./artistPage";
-import ShortcutsHelp from "./shortcutsHelp";
-import Ambient from "./ambient";
-import PipPlayer from "./pipPlayer";
 import Lyrics from "./lyrics";
 import MusicVideo from "./musicVideo";
 import { BsPlayFill } from "react-icons/bs";
 import { coverUrl, formatTime, matchesQuery } from "@/lib/playback";
-import { playlistTotal } from "@/store/player";
 import useSpotify from "@/hooks/useSpotify";
 import usePlayback from "@/hooks/usePlayback";
-import { usePlayer } from "@/store/player";
+import { playlistTotal, usePlayer } from "@/store/player";
 import NowPlaying from "./nowPlaying";
 import Timeline from "./timeline";
 import TopBar from "./topBar";
 import PlaylistMenu from "./playlistMenu";
+
+// Overlays that start closed load after the first paint, keeping them out of the initial bundle.
+const Drawer = dynamic(() => import("./drawer"), { ssr: false });
+const ArtistPage = dynamic(() => import("./artistPage"), { ssr: false });
+const ShortcutsHelp = dynamic(() => import("./shortcutsHelp"), { ssr: false });
+const Ambient = dynamic(() => import("./ambient"), { ssr: false });
+const PipPlayer = dynamic(() => import("./pipPlayer"), { ssr: false });
 
 const Experience = () => {
   useSpotify(); // must run first: sets the access token the effects below rely on
@@ -119,8 +121,9 @@ const Experience = () => {
     // dvh: on phones the browser bars come and go; 100vh would push the timeline off screen.
     <div className="relative flex h-[100dvh] flex-col overflow-hidden bg-base text-white">
       <BackdropGlow url={backdrop} />
-      {/* Dimmed and softened so the player stays readable over it. */}
-      {view === "player" && <MusicVideo className="z-0 opacity-40 [&>iframe]:blur-[2px]" />}
+      {/* Dimmed so the player stays readable over it. No blur: re-blurring a full-screen video every
+          frame costs far more GPU than it adds. */}
+      {view === "player" && <MusicVideo className="z-0 opacity-40" />}
 
       {/* Phones: the title takes the space between the buttons. sm+: it floats dead center. */}
       <header className="relative z-20 flex items-center justify-between gap-3 px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 sm:pb-5 sm:pt-[max(1.25rem,env(safe-area-inset-top))]">

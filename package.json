@@ -2,9 +2,6 @@
   "name": "music-app",
   "version": "0.1.0",
   "private": true,
-  "engines": {
-    "node": ">=20.9"
-  },
   "scripts": {
     "dev": "node scripts/next.cjs dev",
     "build": "node scripts/next.cjs build",
@@ -13,21 +10,19 @@
     "check": "node --no-warnings lib/playback.check.mjs && node --no-warnings lib/video.check.mjs"
   },
   "dependencies": {
-    "autoprefixer": "10.4.14",
-    "eslint": "^9.39.5",
-    "eslint-config-next": "^16.4.6",
     "framer-motion": "^11.18.2",
     "next": "^16.4.6",
     "next-auth": "^4.24.15",
-    "postcss": "^8.5.33",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-icons": "^4.9.0",
-    "tailwind-scrollbar-hide": "^1.1.7",
-    "tailwindcss": "3.3.2",
     "zustand": "^5.0.8"
   },
   "devDependencies": {
-    "tailwind-scrollbar": "^3.0.4"
+    "autoprefixer": "10.4.14",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.4.6",
+    "postcss": "^8.5.33",
+    "tailwindcss": "3.3.2"
   }
 }

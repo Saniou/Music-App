@@ -3,14 +3,15 @@ module.exports = {
   // hover: styles only where hovering exists; on touch screens (iPhone) they otherwise stick after a tap.
   future: { hoverOnlyWhenSupported: true },
   content: [
-    './pages/**/*.{js,ts,jsx,tsx,mdx}',
-    './components/**/*.{js,ts,jsx,tsx,mdx}',
+    './pages/**/*.{js,jsx}',
+    './components/**/*.{js,jsx}',
   ],
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Poppins', 'system-ui', 'sans-serif'],
-        script: ['"Dancing Script"', 'cursive'],
+        // Variables set in pages/_app.js from lib/fonts.js (next/font).
+        sans: ['var(--font-poppins)', 'system-ui', 'sans-serif'],
+        script: ['var(--font-script)', 'cursive'],
       },
       keyframes: {
         spinSlow: {
@@ -23,19 +24,10 @@ module.exports = {
       },
       colors: {
         base: '#0a0a0b',
-        panel: '#121214',
         elevated: '#1a1a1d',
         hover: '#232326',
         spotify: '#1DB954',
-        'spotify-light': '#1ed760',
-      },
-      backgroundImage: {
-        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
       },
     },
   },
-  plugins: [
-    require('tailwind-scrollbar-hide'),
-    require('tailwind-scrollbar'),
-  ],
 }

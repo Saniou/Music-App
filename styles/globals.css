@@ -8,9 +8,7 @@ html {
 
 html,
 body {
-  padding: 0;
-  margin: 0;
-  font-family: 'Poppins', system-ui, sans-serif;
+  font-family: var(--font-poppins), system-ui, sans-serif;
   background: #0a0a0b;
   color: #fff;
   -webkit-font-smoothing: antialiased;
@@ -30,8 +28,12 @@ body {
   }
 }
 
-* {
-  box-sizing: border-box;
+/* Scrolls without showing a scrollbar (timeline, lyrics). */
+.scrollbar-hide {
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
 }
 
 /* Custom scrollbar */
@@ -162,11 +164,86 @@ body {
   background-image: linear-gradient(
     90deg,
     var(--hl, #fff) calc(var(--p, -6%) - 6%),
-    rgba(255, 255, 255, 0.35) calc(var(--p, -6%) + 6%)
+    var(--dim, rgba(255, 255, 255, 0.35)) calc(var(--p, -6%) + 6%)
   );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+/* The same fill, sung on its own (login page): sweeps in white gold, holds, ebbs back. Each phrase
+   gets its own --dur/--delay so they light up in a pattern that never quite repeats. Registered so
+   --p can be animated. */
+@property --p {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: -6%;
+}
+/* --g: the glow around the sung words, rising and fading with the fill. */
+@property --g {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+.sing {
+  --hl: #f3e2b3;
+  filter: drop-shadow(0 0 6px rgb(243 226 179 / calc(var(--g) * 0.7)))
+    drop-shadow(0 0 18px rgb(243 200 107 / calc(var(--g) * 0.45)));
+  animation: sing var(--dur, 9s) ease-in-out var(--delay, 0s) infinite both;
+}
+@keyframes sing {
+  0%, 10% { --p: -6%; --g: 0; }
+  30%, 60% { --p: 112%; --g: 1; }
+  80%, 100% { --p: -6%; --g: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sing {
+    animation: none;
+    --p: 112%;
+    --g: 0.6;
+  }
+}
+
+/* Login backdrop: dim coloured stage lights hanging from the top, each swaying and breathing at its
+   own pace (--c colour, --from/--to angles, --sway/--glow durations, --delay). */
+.spotlight {
+  position: absolute;
+  top: -12%;
+  width: 150vh;
+  height: 130vh;
+  transform-origin: 50% 0;
+  /* A cone from a point at the top: a lit core with long soft falloffs as the blurred edges (no blur
+     filter needed, so it's cheap to animate), fading out downwards. */
+  background: conic-gradient(
+    from 152deg at 50% 0%,
+    transparent,
+    color-mix(in srgb, var(--c) 35%, transparent) 11deg,
+    var(--c) 23deg,
+    var(--c) 33deg,
+    color-mix(in srgb, var(--c) 35%, transparent) 45deg,
+    transparent 56deg
+  );
+  -webkit-mask-image: linear-gradient(to bottom, #000, rgb(0 0 0 / 0.55) 55%, transparent 95%);
+  mask-image: linear-gradient(to bottom, #000, rgb(0 0 0 / 0.55) 55%, transparent 95%);
+  mix-blend-mode: screen;
+  animation:
+    sway var(--sway) ease-in-out var(--delay) infinite alternate,
+    glow var(--glow) ease-in-out var(--delay) infinite alternate;
+}
+@keyframes sway {
+  from { transform: translateX(-50%) rotate(var(--from)); }
+  to { transform: translateX(-50%) rotate(var(--to)); }
+}
+@keyframes glow {
+  from { opacity: 0.08; }
+  to { opacity: 0.26; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spotlight {
+    animation: none;
+    opacity: 0.1;
+    transform: translateX(-50%) rotate(var(--from));
+  }
 }
 
 @layer components {

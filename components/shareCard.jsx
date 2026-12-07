@@ -6,6 +6,7 @@ import { BsDownload, BsShare } from "react-icons/bs";
 import { coverUrl, currentPosition } from "@/lib/playback";
 import { activeLine, fetchLyrics } from "@/lib/lyrics";
 import { usePlayer } from "@/store/player";
+import { poppins, script } from "@/lib/fonts";
 import { Loader } from "./equalizer";
 
 const W = 1080;
@@ -44,13 +45,17 @@ function wrap(ctx, text, maxWidth, maxLines) {
   return lines.filter(Boolean);
 }
 
+// next/font renames the families; canvas needs the generated names (they include fallbacks).
+const SANS = poppins.style.fontFamily;
+const SCRIPT = script.style.fontFamily;
+
 // The card: the cover blurred as the background, the cover itself, title, artist, an optional lyric
 // line in quotes, and the app's name. Returns a PNG blob.
 async function drawCard(track, line) {
   const canvas = Object.assign(document.createElement("canvas"), { width: W, height: H });
   const ctx = canvas.getContext("2d");
   const img = await loadImage(coverUrl(track.album?.images, 640));
-  await Promise.all([document.fonts.load('700 56px "Poppins"'), document.fonts.load('700 72px "Dancing Script"')]).catch(() => {});
+  await Promise.all([document.fonts.load(`700 56px ${SANS}`), document.fonts.load(`700 72px ${SCRIPT}`)]).catch(() => {});
 
   ctx.filter = "blur(70px) saturate(1.5)"; // ignored where unsupported: then just a dimmed cover
   ctx.drawImage(img, -250, -150, H + 500, H + 500);
@@ -80,19 +85,19 @@ async function drawCard(track, line) {
   ctx.textAlign = "center";
   let ty = y + size + 110;
   ctx.fillStyle = "#fff";
-  ctx.font = '700 58px "Poppins", sans-serif';
+  ctx.font = `700 58px ${SANS}`;
   for (const l of wrap(ctx, track.name, 900, 2)) {
     ctx.fillText(l, W / 2, ty);
     ty += 68;
   }
   ctx.fillStyle = "rgba(255,255,255,0.7)";
-  ctx.font = '500 38px "Poppins", sans-serif';
+  ctx.font = `500 38px ${SANS}`;
   ctx.fillText(wrap(ctx, track.artists.map((a) => a.name).join(", "), 900, 1)[0] ?? "", W / 2, ty);
 
   if (line) {
     ty += 90;
     ctx.fillStyle = "rgba(255,255,255,0.92)";
-    ctx.font = 'italic 600 40px "Poppins", sans-serif';
+    ctx.font = `italic 600 40px ${SANS}`;
     for (const l of wrap(ctx, `“${line}”`, 880, 2)) {
       ctx.fillText(l, W / 2, ty);
       ty += 54;
@@ -100,7 +105,7 @@ async function drawCard(track, line) {
   }
 
   ctx.fillStyle = "rgba(255,255,255,0.75)";
-  ctx.font = '700 64px "Dancing Script", cursive';
+  ctx.font = `700 64px ${SCRIPT}`;
   ctx.fillText("Musify", W / 2, H - 70);
 
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
