@@ -1,25 +1,34 @@
 // Finds a song's music video on YouTube: up to 5 video ids, best match first (the player skips ids
 // whose owners block embedding). Only videos whose title names the song, and whose title or channel
-// names the artist, count — better no video than a wrong one. Reactions, covers, live cuts and dubs are out; official cuts go first.
+// names the artist, count — better no video than a wrong one. Reactions, covers, live cuts and dubs are
+// out unless the artist posted them; the artist's original upload goes first.
 // ponytail: scrapes the public search page's ytInitialData (no key, no quota); if YouTube changes its
 // markup this returns [] and the app falls back to the cover. Upgrade path: YouTube Data API v3.
 const norm = (s) =>
   s.normalize("NFKD").toLowerCase().replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 // "Song (feat. X) - Remastered 2011" → "song"
 const songName = (title) => norm(title.replace(/\s*[([].*?[)\]]/g, "").split(" - ")[0]) || norm(title);
-const JUNK = /\b(reaction|react|reacts|cover|live|karaoke|instrumental|tutorial|lesson|drum|guitar|bass|vocal|playthrough|nightcore|slowed|sped up|reverse|8d|tour|concert|festival|fest|dub|ai music|amv)\b/;
+const JUNK = /\b(reaction|react|reacts|cover|live|karaoke|instrumental|tutorial|lesson|drum|guitar|bass|vocal|playthrough|nightcore|slowed|sped up|reverse|8d|tour|concert|festival|fest|dub|ai music|amv|mash ?up|fan made)\b/;
 const OFFICIAL = /\b(official|music video|mv|pv|visuali[sz]er)\b/;
 
 export function pickVideos(results, artist, title) {
   const song = songName(title);
   const who = norm(artist);
   return results
-    .filter(({ title: t, channel }) => {
-      const nt = norm(t);
-      // "@ Venue" is how concert footage is titled.
-      return nt.includes(song) && `${nt} ${norm(channel)}`.includes(who) && !t.includes("@") && !JUNK.test(nt.replace(song, "")); // the song's own words ("Live", "Tour") don't count
+    .map((r) => {
+      const nt = norm(r.title);
+      const own = norm(r.channel).includes(who);
+      // "@ Venue" is how concert footage is titled; the song's own words ("Live", "Tour") don't count.
+      const clean = !r.title.includes("@") && !JUNK.test(nt.replace(song, ""));
+      // Order: the artist's own original upload, then the artist's own live/orchestral cuts, then
+      // others' official cuts (fan edits call themselves "Music Video" too), then the rest.
+      const score = own ? (clean ? 3 : 2) : OFFICIAL.test(nt) ? 1 : 0;
+      // Junk only passes from the artist's own channel: their live video yes, a fan's phone clip no.
+      const ok = nt.includes(song) && (own || nt.includes(who)) && (clean || own);
+      return { id: r.id, score, ok };
     })
-    .sort((a, b) => OFFICIAL.test(norm(b.title)) - OFFICIAL.test(norm(a.title))) // stable: YouTube's order otherwise
+    .filter((r) => r.ok)
+    .sort((a, b) => b.score - a.score) // stable: YouTube's order otherwise
     .map((r) => r.id)
     .slice(0, 5);
 }
