@@ -32,6 +32,8 @@ karaoke lyrics, and the song's music video playing behind it all.
 
 ## Screenshots
 
+![Sign-in page with a spinning CD, sung phrases and coloured spotlights](docs/screenshots/login.webp)
+
 | Lyrics | Ambient mode |
 | --- | --- |
 | ![Player with synced lyrics](docs/screenshots/player-lyrics.webp) | ![Ambient mode with karaoke lyrics over the music video](docs/screenshots/ambient.webp) |
