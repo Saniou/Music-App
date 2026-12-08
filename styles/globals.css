@@ -246,6 +246,58 @@ body {
   }
 }
 
+/* Invite dialog (login page). Opens out of a blur with a small rise; [data-closing] plays the exit
+   before the dialog really closes. .rise staggers its parts in by --i; .shake replays per error. */
+.invite-dialog[open] {
+  animation: dialogIn 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.invite-dialog[open]::backdrop {
+  animation: backdropIn 0.4s ease-out;
+}
+.invite-dialog[data-closing] {
+  animation: dialogOut 0.22s ease-in forwards;
+}
+.invite-dialog[data-closing]::backdrop {
+  animation: backdropOut 0.22s ease-in forwards;
+}
+@keyframes dialogIn {
+  from { opacity: 0; transform: translateY(28px) scale(0.94); filter: blur(10px); }
+}
+@keyframes dialogOut {
+  to { opacity: 0; transform: translateY(14px) scale(0.97); filter: blur(6px); }
+}
+@keyframes backdropIn {
+  from { opacity: 0; }
+}
+@keyframes backdropOut {
+  to { opacity: 0; }
+}
+.rise {
+  animation: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 55ms + 120ms) both;
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
+.shake {
+  animation: shake 0.42s ease-in-out;
+}
+@keyframes shake {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+.pop {
+  animation: pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.2); }
+}
+.drift {
+  animation: drift 14s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  to { transform: translate(22%, 16%) scale(1.2); }
+}
+
 @layer components {
   .icon-btn {
     @apply cursor-pointer text-gray-400 transition-colors duration-200 hover:text-white;

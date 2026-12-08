@@ -111,6 +111,16 @@ the YouTube Music mode still works, without an account.
    `http://127.0.0.1:3000/api/auth/callback/google` (and your production one,
    `https://your-app.vercel.app/api/auth/callback/google`).
 4. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to `.env.local` (and to Vercel).
+5. To open Google sign-in to everyone, publish the app (Audience → Publish app) and submit it for
+   verification, with `https://your-app.vercel.app/privacy` as the privacy policy link. Until it's
+   verified, users see an "unverified app" warning and the project is capped at 100 users in total.
+   Spotify can't be opened up the same way: a personal Spotify app admits at most 5 listed accounts.
+
+### Spotify invite requests (optional)
+
+With `RESEND_API_KEY`, `RESEND_FROM` and `INVITE_TO` set (see `.env.example`), the login page shows
+"Request one" under the Spotify button. Requests arrive by email (reply goes to the requester); add
+the account under User Management in the Spotify dashboard.
 
 Run `npm run lint` and `npm run check` (small logic self-checks) before a deploy. Both should pass.
 
