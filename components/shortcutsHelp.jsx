@@ -13,6 +13,7 @@ export const SHORTCUTS = [
   [["F"], "Ambient mode (full screen)"],
   [["V"], "Music video background"],
   [["N"], "Wrong music video: try another"],
+  [["H"], "Hide or show the header and timeline"],
   [["/"], "Search this playlist"],
   [["?"], "This help"],
   [["Esc"], "Close what's open"],

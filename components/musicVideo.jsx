@@ -91,6 +91,11 @@ export default function MusicVideo({ className = "" }) {
       if (d.info?.playerState === 1 && !shown) {
         // Background mode: catch up on load time. Guest mode: the video is the clock, nothing to catch up.
         if (!yt) send("seekTo", [currentPosition(usePlayer.getState()) / 1000, true]);
+        // No captions over the video: YouTube turns them on from the viewer's settings or language, and
+        // cc_load_policy=0 doesn't stop that; unloading the module does. Sent once per video, on first play,
+        // since the module loads with playback ("cc" is its name in older players).
+        send("unloadModule", ["captions"]);
+        send("unloadModule", ["cc"]);
         setPick({ q, i, shownId: id });
       }
       // Ended: loop by hand (guest mode moves on to the next song instead, in ytReport). YouTube's own

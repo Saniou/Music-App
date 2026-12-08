@@ -96,15 +96,18 @@ export const authOptions = {
       return refreshAccessToken(token);
     },
     async session({ session, token }) {
+      // Every field null rather than undefined: getServerSideProps can't serialize undefined, and
+      // providers may leave name/email/image out (Spotify sends no email without that scope/account).
       session.user = {
-        ...session.user,
+        name: session.user?.name ?? null,
+        email: session.user?.email ?? null,
+        image: session.user?.image ?? null,
         // The refresh token stays in the encrypted JWT cookie; the browser never needs it.
-        accessToken: token.accessToken,
-        username: token.username,
+        accessToken: token.accessToken ?? null,
+        username: token.username ?? null,
         scope: token.scope ?? null,
         provider: token.provider ?? "spotify", // sessions from before Google sign-in existed are Spotify's
       };
-      // Use null (not undefined) — getServerSideProps can't serialize undefined.
       session.error = token.error ?? null;
       return session;
     },

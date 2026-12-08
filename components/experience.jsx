@@ -4,7 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
-import { FiAlertCircle, FiBarChart2, FiList, FiLock, FiSearch, FiThumbsDown, FiVideo, FiVideoOff, FiX } from "react-icons/fi";
+import { FiAlertCircle, FiBarChart2, FiChevronDown, FiChevronUp, FiList, FiLock, FiSearch, FiThumbsDown, FiVideo, FiVideoOff, FiX } from "react-icons/fi";
 import Equalizer, { Loader } from "./equalizer";
 import Lyrics from "./lyrics";
 import MusicVideo from "./musicVideo";
@@ -17,6 +17,7 @@ import NowPlaying from "./nowPlaying";
 import Timeline from "./timeline";
 import TopBar from "./topBar";
 import PlaylistMenu from "./playlistMenu";
+import EdgeDrop from "./edgeDrop";
 
 // Overlays that start closed load after the first paint, keeping them out of the initial bundle.
 const Drawer = dynamic(() => import("./drawer"), { ssr: false });
@@ -81,6 +82,9 @@ const Experience = ({ source = "spotify" }) => {
   // without an effect resetting it.
   const [search, setSearch] = useState({ playlistId: null, query: "" });
   const query = search.playlistId === playlistId ? search.query : "";
+  // Header and timeline can be tucked away (H toggles both); each comes back from its edge drop.
+  const [hidden, setHidden] = useState({ header: false, footer: false });
+  const hide = (part, value = true) => setHidden((h) => ({ ...h, [part]: value }));
   const setQuery = (q) => setSearch({ playlistId, query: q });
   // Keep each track's index in the full list: that is what playback and highlighting use.
   const visible = useMemo(
@@ -102,6 +106,7 @@ const Experience = ({ source = "spotify" }) => {
         f: () => p.toggleAmbient(),
         v: () => p.toggleVideo(),
         n: () => p.rejectVideo(),
+        h: () => setHidden((h) => (h.header && h.footer ? { header: false, footer: false } : { header: true, footer: true })),
         m: () => p.toggleMute(),
         " ": () => p.togglePlay(),
         ArrowRight: () => (e.shiftKey ? p.seekBy(10_000) : p.next()),
@@ -154,7 +159,11 @@ const Experience = ({ source = "spotify" }) => {
       {view === "player" && !(yt && ambientOpen) && <MusicVideo className={yt ? "z-0" : "z-0 opacity-40"} />}
 
       {/* Phones: the title takes the space between the buttons. sm+: it floats dead center. */}
-      <header className="relative z-20 flex items-center justify-between gap-3 px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 sm:pb-5 sm:pt-[max(1.25rem,env(safe-area-inset-top))]">
+      {hidden.header && <EdgeDrop side="top" label="Show header" Icon={FiChevronDown} onClick={() => hide("header", false)} />}
+      {hidden.footer && <EdgeDrop side="bottom" label="Show timeline" Icon={FiChevronUp} onClick={() => hide("footer", false)} />}
+      {/* Hidden parts slide off screen but keep their space, so the player doesn't jump. inert: out of
+          the tab order and the accessibility tree while gone. */}
+      <header inert={hidden.header} className={`relative z-20 flex transition-[transform,opacity] duration-500 ease-out ${hidden.header ? "-translate-y-full opacity-0" : ""} items-center justify-between gap-3 px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 sm:pb-5 sm:pt-[max(1.25rem,env(safe-area-inset-top))]`}>
         <PlaylistMenu />
         {/* px/py: room for script descenders and slant, which truncate would otherwise clip. */}
         <h1 className="pointer-events-none min-w-0 flex-1 truncate px-2 py-1 text-center font-script text-xl font-bold leading-normal sm:absolute sm:left-1/2 sm:max-w-[50vw] sm:-translate-x-1/2 sm:text-4xl">
@@ -194,6 +203,14 @@ const Experience = ({ source = "spotify" }) => {
             </button>
           )}
           </div>
+          <button
+            onClick={() => hide("header")}
+            aria-label="Hide header (H hides all)"
+            title="Hide header (H hides all)"
+            className="rounded-full p-2 text-gray-300 transition-colors duration-200 hover:bg-white/10 hover:text-white"
+          >
+            <FiChevronUp className="h-4 w-4" />
+          </button>
           {yt && !googleUser ? (
             // A full page load: the store holds guest-mode state.
             // eslint-disable-next-line @next/next/no-html-link-for-pages
@@ -276,12 +293,22 @@ const Experience = ({ source = "spotify" }) => {
         </AnimatePresence>
       </main>
 
-      <footer className={`relative z-10 transition-transform duration-700 ease-out ${spread ? "lg:translate-y-6" : ""} pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 sm:pb-[max(2rem,env(safe-area-inset-bottom))]`}>
+      <footer
+        inert={hidden.footer}
+        className={`relative z-10 transition-[transform,opacity] duration-700 ease-out ${hidden.footer ? "translate-y-full opacity-0" : spread ? "lg:translate-y-6" : ""} pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 sm:pb-[max(2rem,env(safe-area-inset-bottom))]`}>
         {status === "context" && playingHere && (
           <PlayOnlyBadge found={tracks.length} total={total} />
         )}
         {(status === "ready" || (status === "context" && tracks.length > 0)) && (
           <>
+            <button
+              onClick={() => hide("footer")}
+              aria-label="Hide timeline (H hides all)"
+              title="Hide timeline (H hides all)"
+              className="absolute right-4 top-2 rounded-full p-2 text-gray-300 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:right-6"
+            >
+              <FiChevronDown className="h-4 w-4" />
+            </button>
             <PlaylistSearch
               ref={searchRef}
               value={query}
