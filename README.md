@@ -7,6 +7,10 @@ karaoke lyrics, and the song's music video playing behind it all.
 > **Musify works only with Spotify Premium.** Playback runs on Spotify's Web Playback SDK and the
 > player controls, and Spotify allows both only for Premium accounts. A free account can sign in and
 > browse playlists, artists and stats, but no music will play.
+>
+> **No Premium, or no account at all?** Pick *YouTube Music* on the sign-in page (or open `/youtube`):
+> it searches YouTube Music and plays the song's music video, with sound. Sign in with Google for your
+> own playlists and likes, or use it without an account.
 
 ![Player with the music video playing behind it](docs/screenshots/player-video.webp)
 
@@ -27,6 +31,12 @@ karaoke lyrics, and the song's music video playing behind it all.
   Wikipedia, so they use no Spotify quota.
 - **Your top.** Spotify's top artists and tracks for 4 weeks, 6 months or all time, plus your own
   listening week.
+- **YouTube Music mode (`/youtube`).** Search all of YouTube Music (songs, artists, albums,
+  playlists); anything you open becomes the timeline, and the song's official video plays it, centred
+  and unobscured, with the cover and lyrics turned in at the sides. Falls back to the song's own
+  YouTube Music upload when no video plays. Works without an account (starting on the global
+  Top 100); signed in with Google it also shows your playlists, your likes and a *Mix for you*:
+  YouTube Music radio from your latest likes (the Data API has no recommendations of its own).
 - **Library.** All your playlists. Ones you don't own play too (marked *play-only*).
 - **Extras.** Queue, Spotify search, device picker, sleep timer, a pop-out mini player, share cards,
   song notifications and keyboard shortcuts. The header turns into a menu on phones.
@@ -89,6 +99,19 @@ need a Spotify Premium account (see the note at the top).
 
 4. Open http://localhost:3000. It forwards you to http://127.0.0.1:3000, the address sign-in works on.
 
+**Optional: sign in with Google** (YouTube Music mode with your own playlists and likes). Without it
+the YouTube Music mode still works, without an account.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project and enable the
+   **YouTube Data API v3**.
+2. Set up the OAuth consent screen (External). While it's in *Testing*, only the accounts listed
+   under *Test users* can sign in, so add yours (up to 100). On the consent screen, tick the YouTube
+   access box. Without it your library comes back empty (`insufficientPermissions`).
+3. Create an OAuth client ID of type *Web application* with the Redirect URI
+   `http://127.0.0.1:3000/api/auth/callback/google` (and your production one,
+   `https://your-app.vercel.app/api/auth/callback/google`).
+4. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to `.env.local` (and to Vercel).
+
 Run `npm run lint` and `npm run check` (small logic self-checks) before a deploy. Both should pass.
 
 ## Deploy (Vercel)
@@ -103,9 +126,13 @@ Run `npm run lint` and `npm run check` (small logic self-checks) before a deploy
    | `SPOTIFY_CLIENT_SECRET` | from the Spotify dashboard |
    | `NEXTAUTH_SECRET` | a new random secret (not the local one) |
    | `NEXTAUTH_URL` | the site's address, e.g. `https://your-app.vercel.app` |
+   | `GOOGLE_CLIENT_ID` | optional, from Google Cloud (YouTube Music sign-in) |
+   | `GOOGLE_CLIENT_SECRET` | optional, from Google Cloud |
 
 3. In the Spotify dashboard, add the production Redirect URI:
    `https://your-app.vercel.app/api/auth/callback/spotify`
+   With Google configured, also add `https://your-app.vercel.app/api/auth/callback/google` to the
+   OAuth client's Authorized redirect URIs.
 4. While the Spotify app is in Development Mode, only users added under **User Management** in the
    dashboard can sign in.
 
@@ -114,6 +141,10 @@ deployment are forwarded there.
 
 ## Notes
 
+- **YouTube Music mode** searches and browses through YouTube Music's internal web API
+  (`pages/api/ytm.js`), the same one music.youtube.com calls, so no key. Your own playlists and likes
+  come from the official YouTube Data API with your Google sign-in. Lyrics follow the video's clock, so a video with a
+  long intro can run ahead of them.
 - **Music videos** are found through YouTube's public search page, so no API key is needed. Only
   videos whose title names the song and the artist are used. Live recordings, covers and reactions
   are skipped. If no video fits, or its owner blocks embedding, the album cover stays.

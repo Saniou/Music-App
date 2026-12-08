@@ -280,6 +280,7 @@ const PlaybackBar = () => {
   );
   const { seek, setVolume, toggleShuffle, cycleRepeat, toggleLyrics } = usePlayer.getState();
   const lyricsOpen = usePlayer((st) => st.lyricsOpen);
+  const yt = usePlayer((st) => st.source === "youtube"); // guest mode: no Spotify devices
 
   // Re-render 4x a second while playing (CSS glides the fill in between); the position is our own
   // clock, not polled.
@@ -355,7 +356,7 @@ const PlaybackBar = () => {
             <BsArrowsFullscreen className="h-4 w-4" />
           </button>
           <PipButtonMemo />
-          <DevicePickerMemo />
+          {!yt && <DevicePickerMemo />}
           {/* Phones have volume buttons; the slider only crowds the row there. */}
           <VolumeIcon className="hidden h-4 w-4 sm:block" aria-hidden />
           <Slider

@@ -12,7 +12,7 @@ import { BsPlayFill } from "react-icons/bs";
 import { coverUrl, formatTime, matchesQuery } from "@/lib/playback";
 import useSpotify from "@/hooks/useSpotify";
 import usePlayback from "@/hooks/usePlayback";
-import { playlistTotal, usePlayer } from "@/store/player";
+import { playlistTotal, usePlayer, YT_CHART, YT_MINE } from "@/store/player";
 import NowPlaying from "./nowPlaying";
 import Timeline from "./timeline";
 import TopBar from "./topBar";
@@ -25,12 +25,20 @@ const ShortcutsHelp = dynamic(() => import("./shortcutsHelp"), { ssr: false });
 const Ambient = dynamic(() => import("./ambient"), { ssr: false });
 const PipPlayer = dynamic(() => import("./pipPlayer"), { ssr: false });
 
-const Experience = () => {
+// source "youtube": guest mode (pages/youtube.js), no Spotify account; the music video is the player.
+const Experience = ({ source = "spotify" }) => {
+  // Before anything renders or runs, so every child and effect sees the right source. Client-only:
+  // pages/youtube.js doesn't server-render, and the store is a module singleton shared by requests.
+  useState(() => source === "youtube" && usePlayer.setState({ source, userId: "youtube" }));
+  const yt = source === "youtube";
   useSpotify(); // must run first: sets the access token the effects below rely on
   usePlayback();
 
-  const user = useSession().data?.user;
-  const token = user?.accessToken;
+  const { data: sessionData, status: authStatus } = useSession();
+  const user = sessionData?.user;
+  // YouTube Music mode, signed in with Google: the account's music. Otherwise a guest there.
+  const googleUser = yt && user?.provider === "google";
+  const token = !yt && user?.provider !== "google" ? user?.accessToken : null; // Spotify's
   const { playlist, tracks, activeIndex, status, track, isPlaying, contextUri } = usePlayer(
     useShallow((s) => ({
       playlist: s.playlist,
@@ -49,15 +57,23 @@ const Experience = () => {
   const videoOn = usePlayer((s) => s.videoOn) || !hydrated;
   // A video is on screen for this song and not already marked wrong.
   const videoOnScreen = usePlayer(
-    (s) => s.videoOn && s.shownVideo?.trackId === s.track?.id && !s.badVideos[s.track?.id]?.includes(s.shownVideo.id)
+    (s) => (s.videoOn || s.source === "youtube") && !!s.track && s.shownVideo?.trackId === s.track.id && !s.badVideos[s.track?.id]?.includes(s.shownVideo.id)
   );
   const playingFrom = usePlayer((s) => s.playingFrom);
+  const ambientOpen = usePlayer((s) => s.ambientOpen);
   // The full playlist object omits the count for playlists the user doesn't own; the library list has it.
   const total = usePlayer((s) => playlistTotal(s.playlists.find((p) => p.id === s.playlistId)) || playlistTotal(s.playlist));
 
   useEffect(() => {
     if (token) loadPlaylists(user.username);
   }, [token, user?.username, loadPlaylists]);
+  // YouTube Music mode starts on the account's mix, or for a guest on the global chart.
+  useEffect(() => {
+    if (!yt || authStatus === "loading") return;
+    const p = usePlayer.getState();
+    if (googleUser) p.loadYouTubeLibrary();
+    if (!p.playlistId) p.selectPlaylist(...(googleUser ? YT_MINE[0] : YT_CHART));
+  }, [yt, authStatus, googleUser]);
 
   const searchRef = useRef(null);
   const playlistId = usePlayer((s) => s.playlistId);
@@ -133,7 +149,9 @@ const Experience = () => {
       <BackdropGlow url={backdrop} />
       {/* Dimmed so the player stays readable over it. No blur: re-blurring a full-screen video every
           frame costs far more GPU than it adds. */}
-      {view === "player" && <MusicVideo className="z-0 opacity-40" />}
+      {/* Guest mode: the video is the player, full brightness and unobscured in the middle (YouTube's
+          rules); ambient mode, when open, runs it instead, so there's never a second one playing. */}
+      {view === "player" && !(yt && ambientOpen) && <MusicVideo className={yt ? "z-0" : "z-0 opacity-40"} />}
 
       {/* Phones: the title takes the space between the buttons. sm+: it floats dead center. */}
       <header className="relative z-20 flex items-center justify-between gap-3 px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 sm:pb-5 sm:pt-[max(1.25rem,env(safe-area-inset-top))]">
@@ -144,8 +162,8 @@ const Experience = () => {
         </h1>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {/* Phones: these live at the top of the profile menu instead (see TopBar). */}
-          <div className="hidden items-center gap-2 sm:flex">
-          {HEADER_ACTIONS.map(([view, Icon, label]) => (
+          <div className={`items-center gap-2 ${yt ? "flex" : "hidden sm:flex"}`}>
+          {(yt ? [["search", FiSearch, "Search YouTube Music"]] : HEADER_ACTIONS).map(([view, Icon, label]) => (
             <button
               key={view}
               onClick={() => usePlayer.getState().openDrawer(view)}
@@ -156,7 +174,7 @@ const Experience = () => {
               <Icon className="h-4 w-4" />
             </button>
           ))}
-          <button
+          {!yt && (<button
             onClick={usePlayer.getState().toggleVideo}
             aria-pressed={videoOn}
             aria-label="Music video background"
@@ -164,7 +182,7 @@ const Experience = () => {
             className={`rounded-full p-2 transition-colors duration-200 hover:bg-white/10 ${videoOn ? "text-white" : "text-gray-500 hover:text-white"}`}
           >
             {videoOn ? <FiVideo className="h-4 w-4" /> : <FiVideoOff className="h-4 w-4" />}
-          </button>
+          </button>)}
           {videoOnScreen && (
             <button
               onClick={usePlayer.getState().rejectVideo}
@@ -176,11 +194,22 @@ const Experience = () => {
             </button>
           )}
           </div>
+          {yt && !googleUser ? (
+            // A full page load: the store holds guest-mode state.
+            // eslint-disable-next-line @next/next/no-html-link-for-pages
+            <a
+              href="/login"
+              className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-black transition-transform duration-200 hover:scale-105"
+            >
+              Sign in
+            </a>
+          ) : (
           <TopBar
-            nav={HEADER_ACTIONS.map(([view, Icon, label]) => ({ label, Icon, onClick: () => usePlayer.getState().openDrawer(view) }))}
-            videoOn={videoOn}
+            nav={yt ? [] : HEADER_ACTIONS.map(([view, Icon, label]) => ({ label, Icon, onClick: () => usePlayer.getState().openDrawer(view) }))}
+            videoOn={yt ? null : videoOn}
             canRejectVideo={videoOnScreen}
           />
+          )}
         </div>
       </header>
       <ArtistPage />
@@ -424,6 +453,7 @@ const Notice = () => {
 };
 
 const StatusMessage = ({ status }) => {
+  const ytText = usePlayer((s) => (s.source === "youtube" ? s.statusText ?? (status === "empty" ? "Nothing here yet." : null) : null));
   if (status === "loading" || status === "idle") return <Loader text="Loading your music…" className="py-0" />;
   const messages = {
     empty:
@@ -434,7 +464,7 @@ const StatusMessage = ({ status }) => {
   return (
     <div className="flex max-w-sm flex-col items-center gap-3 text-center text-gray-400">
       <FiAlertCircle className="h-7 w-7 text-gray-500" />
-      <p className="text-sm">{messages[status] ?? "Something went wrong."}</p>
+      <p className="text-sm">{ytText ?? messages[status] ?? "Something went wrong."}</p>
     </div>
   );
 };

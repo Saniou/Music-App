@@ -183,6 +183,96 @@ const SearchView = () => {
   );
 };
 
+// YouTube Music mode: the same panel over /api/ytm. Artists, albums and playlists open in the timeline.
+const ytOpen = (id, name) => {
+  const { selectPlaylist, closeDrawer } = usePlayer.getState();
+  selectPlaylist(`ytb:${id}`, name);
+  closeDrawer();
+};
+const YtSearchView = () => {
+  const [q, setQ] = useState(searchCache.q);
+  const [debounced, setDebounced] = useState(searchCache.q.trim());
+  useEffect(() => {
+    const id = setTimeout(() => setDebounced(q.trim()), 300);
+    return () => clearTimeout(id);
+  }, [q]);
+  const [state, setState] = useState({ q: null, data: null });
+  useEffect(() => {
+    if (!debounced) return;
+    let alive = true;
+    fetch(`/api/ytm?q=${encodeURIComponent(debounced)}`)
+      .then((r) => r.json())
+      .then((data) => alive && setState({ q: debounced, data }), () => alive && setState({ q: debounced, data: { failed: true } }));
+    return () => {
+      alive = false;
+    };
+  }, [debounced]);
+  const data = state.q === debounced ? state.data : null;
+  const { songs = [], artists = [], albums = [], playlists = [] } = data ?? {};
+  const playTracks = usePlayer((s) => s.playTracks);
+  const nothing = data && !songs.length && !artists.length && !albums.length && !playlists.length;
+
+  return (
+    <>
+      <Pill>
+        <FiSearch className="h-4 w-4 shrink-0 text-gray-500" aria-hidden />
+        <input
+          autoFocus
+          type="search"
+          value={q}
+          onChange={(e) => setQ((searchCache.q = e.target.value))}
+          placeholder="Songs, artists, albums, playlists"
+          aria-label="Search YouTube Music"
+          className="min-w-0 flex-1 bg-transparent text-white placeholder:text-gray-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+        />
+        {q && (
+          <button onClick={() => setQ((searchCache.q = ""))} className="icon-btn shrink-0" aria-label="Clear search">
+            <FiX className="h-4 w-4" />
+          </button>
+        )}
+      </Pill>
+      {!debounced ? (
+        <Status empty="Search all of YouTube Music. Play a song, or open an artist, album or playlist." />
+      ) : (
+        <>
+          <Status loading={!data} empty={nothing && (data.failed ? "YouTube Music didn’t answer. Try again." : "Nothing found.")} />
+          {songs.length > 0 && (
+            <Section title="Songs">
+              {songs.map((t, i) => (
+                <TrackRow key={t.uri} track={t} showQueue={false} onPlay={() => playTracks(songs, i, { label: `“${debounced}”` })} />
+              ))}
+            </Section>
+          )}
+          {[
+            ["Artists", artists, true],
+            ["Albums", albums, false],
+            ["Playlists", playlists, false],
+          ].map(
+            ([title, list, round]) =>
+              list.length > 0 && (
+                <Section key={title} title={title}>
+                  <div className="grid grid-cols-3 gap-1">
+                    {list.map((a) => (
+                      <Tile
+                        key={a.id}
+                        round={round}
+                        image={coverUrl(a.images, 240)}
+                        title={a.name}
+                        subtitle={a.subtitle}
+                        // Artists get their page (like Spotify mode); albums and playlists open in the timeline.
+                        onClick={() => (round ? usePlayer.getState().openArtist(a.id, a.name) : ytOpen(a.id, a.name))}
+                      />
+                    ))}
+                  </div>
+                </Section>
+              )
+          )}
+        </>
+      )}
+    </>
+  );
+};
+
 const QueueView = () => {
   const uri = usePlayer((s) => s.track?.uri);
   const { data, error, loading } = useApi("/me/player/queue", uri); // refetch when the track changes
@@ -384,6 +474,7 @@ const TITLES = { search: "Search", queue: "Queue", stats: "Your top" };
 // floating with rounded corners on wide screens, full screen on phones.
 export default function Drawer() {
   const drawer = usePlayer((s) => s.drawer);
+  const yt = usePlayer((s) => s.source === "youtube");
   const tint = usePlayer((s) => coverUrl(s.track?.album?.images, 300));
   const { closeDrawer } = usePlayer.getState();
 
@@ -431,7 +522,7 @@ export default function Drawer() {
               </button>
             </header>
             <div className="scroll-thin relative min-h-0 flex-1 overflow-y-auto px-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4">
-              {drawer.view === "search" && <SearchView />}
+              {drawer.view === "search" && (yt ? <YtSearchView /> : <SearchView />)}
               {drawer.view === "queue" && <QueueView />}
               {drawer.view === "stats" && <StatsView />}
             </div>

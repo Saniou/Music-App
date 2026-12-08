@@ -56,7 +56,49 @@ function findOnSpotify(type, q) {
 const notify = (notice) => usePlayer.setState({ notice });
 const quoted = (s) => `"${String(s).replace(/"/g, "")}"`;
 
+// YouTube Music mode: the same page (its details come from Deezer and Wikipedia either way); playing
+// and opening go to YouTube Music instead of Spotify.
+const isYt = () => usePlayer.getState().source === "youtube";
+const ytSearch = (q) => fetch(`/api/ytm?q=${encodeURIComponent(q)}`).then((r) => r.json());
+const sameName = (a, b) => songCore(a) === songCore(b);
+// The artist's YouTube Music page: known when opened from YouTube data (UC…), else found by name.
+async function ytArtistId(artistId, name) {
+  if (artistId?.startsWith("UC")) return artistId;
+  const { artists = [] } = await ytSearch(name);
+  return (artists.find((a) => sameName(a.name, name)) ?? artists[0])?.id;
+}
+// The artist's top songs become the timeline, playing from `title` (or from the top). A song that
+// isn't among them is looked up on its own.
+async function ytPlayArtist(artistId, name, title) {
+  try {
+    const browseId = await ytArtistId(artistId, name);
+    if (!browseId) return notify(`Couldn’t find ${name} on YouTube Music.`);
+    await usePlayer.getState().selectPlaylist(`ytb:${browseId}`, name);
+    const i = title ? usePlayer.getState().tracks.findIndex((t) => sameName(t.name, title)) : 0;
+    if (i >= 0) return usePlayer.getState().playIndex(i);
+    const { songs = [] } = await ytSearch(`${name} ${title}`);
+    const song = songs.find((t) => sameName(t.name, title)) ?? songs[0];
+    if (!song) return notify(`Couldn’t find “${title}” on YouTube Music.`);
+    usePlayer.getState().playTracks([song], 0, { label: name });
+  } catch {
+    notify("YouTube Music didn’t answer. Try again.");
+  }
+}
+async function ytOpenAlbum(title, artistName) {
+  try {
+    const { albums = [] } = await ytSearch(`${artistName} ${title}`);
+    const album = albums.find((a) => sameName(a.name, title)) ?? albums[0];
+    if (!album) return notify(`Couldn’t find “${title}” on YouTube Music.`);
+    const { selectPlaylist, closeArtist } = usePlayer.getState();
+    selectPlaylist(`ytb:${album.id}`, album.name);
+    closeArtist();
+  } catch {
+    notify("YouTube Music didn’t answer. Try again.");
+  }
+}
+
 async function playSong(title, artistName, artistId) {
+  if (isYt()) return ytPlayArtist(artistId, artistName, title);
   try {
     const data = await findOnSpotify("track", `track:${quoted(title)} artist:${quoted(artistName)}`);
     const track = normalizeTrack(data?.tracks?.items?.[0]);
@@ -68,6 +110,7 @@ async function playSong(title, artistName, artistId) {
 }
 
 async function openAlbum(title, artistName) {
+  if (isYt()) return ytOpenAlbum(title, artistName);
   try {
     const data = await findOnSpotify("album", `album:${quoted(title)} artist:${quoted(artistName)}`);
     const album = data?.albums?.items?.[0];
@@ -81,6 +124,7 @@ async function openAlbum(title, artistName) {
 }
 
 async function openRelated(name) {
+  if (isYt()) return usePlayer.getState().openArtist(`yt:${name}`, name); // found on YouTube Music when played
   try {
     const data = await findOnSpotify("artist", `artist:${quoted(name)}`);
     const artist = pickArtist(data?.artists?.items ?? [], name);
@@ -271,7 +315,11 @@ const Page = ({ artistId }) => {
   const { closeArtist, playUri } = usePlayer.getState();
   // Playing the artist is a Spotify command built from the id: no lookup needed.
   const artistUri = `spotify:artist:${artistId}`;
-  const playingThis = usePlayer((s) => s.contextUri === artistUri && s.isPlaying);
+  const playingThis = usePlayer((s) =>
+    s.source === "youtube"
+      ? s.isPlaying && s.playlistId?.startsWith("ytb:UC") && s.playlist?.name === name && s.tracks.some((t) => t.uri === s.track?.uri)
+      : s.contextUri === artistUri && s.isPlaying
+  );
   const info = bundle.data;
   const image = info?.artist?.picture_xl ?? info?.artist?.picture_big;
   const { albums, singles } = groupAlbums(info?.albums ?? []);
@@ -326,7 +374,13 @@ const Page = ({ artistId }) => {
             {!!info?.artist?.nb_fan && <p className="truncate text-sm text-gray-300">{formatFans(info.artist.nb_fan)}</p>}
           </div>
           <button
-            onClick={() => (playingThis ? usePlayer.getState().togglePlay() : playUri(artistUri, { label: name, artistId, artistName: name }))}
+            onClick={() =>
+              playingThis
+                ? usePlayer.getState().togglePlay()
+                : isYt()
+                ? ytPlayArtist(artistId, name)
+                : playUri(artistUri, { label: name, artistId, artistName: name })
+            }
             aria-label={playingThis ? "Pause" : `Play ${name ?? "artist"}`}
             className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white text-black shadow-2xl transition-transform hover:scale-105"
           >

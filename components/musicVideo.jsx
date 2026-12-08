@@ -10,11 +10,16 @@ const relayOrigin = () => location.origin.replace("//127.0.0.1", "//localhost");
 // It follows play/pause/seek, appears only once YouTube actually plays (no title card or error
 // screen flashes), fades out on pause (hiding YouTube's pause card), and tries the next search result when a video can't be embedded
 // or the user marked it wrong (rejectVideo in the store).
+// Guest mode (YouTube, no Spotify): the same video is the player itself, with sound. It reports
+// its time and state to the store (ytReport), and falls back to the song's own YouTube Music upload
+// (the track id) when no music video plays.
 export default function MusicVideo({ className = "" }) {
+  const yt = usePlayer((s) => s.source === "youtube");
+  const volume = usePlayer((s) => s.volume);
   const track = usePlayer((s) => s.track);
   const isPlaying = usePlayer((s) => s.isPlaying);
   const seekAt = usePlayer((s) => s.seekAt);
-  const on = usePlayer((s) => s.videoOn);
+  const on = usePlayer((s) => s.videoOn) || yt;
   const artist = track?.artists?.[0]?.name ?? "";
   const q = track && artist ? `artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(track.name)}` : "";
 
@@ -28,12 +33,16 @@ export default function MusicVideo({ className = "" }) {
     fetch(`/api/video?${q}`)
       .then((r) => r.json())
       // Start where the song is now; it's re-synced once the video actually plays.
-      .then((d) => alive && setFound({ q, ids: d.ids ?? [], start: Math.floor(currentPosition(usePlayer.getState()) / 1000) }))
-      .catch(() => alive && setFound({ q, ids: [], start: 0 }));
+      .then((d) => d.ids ?? [], () => [])
+      .then((ids) => {
+        if (!alive) return;
+        if (yt) ids = [...new Set([...ids, track.id])]; // the song's own upload: always there, always in sync
+        setFound({ q, ids, start: Math.floor(currentPosition(usePlayer.getState()) / 1000) });
+      });
     return () => {
       alive = false;
     };
-  }, [on, q]);
+  }, [on, q, yt, track?.id]);
 
   const i = pick.q === q ? pick.i : 0;
   const bad = usePlayer((s) => s.badVideos[track?.id]);
@@ -49,6 +58,14 @@ export default function MusicVideo({ className = "" }) {
     usePlayer.getState().clearBadVideos(track.id);
     setPick({ q, i: 0, shownId: null }); // eslint-disable-line react-hooks/set-state-in-effect -- one reset, then `exhausted` is false
   }, [exhausted, q, track?.id]);
+
+  // Guest mode: nothing on YouTube would play (every candidate refused embedding): skip the song.
+  const unplayable = yt && found.q === q && !id && !exhausted;
+  useEffect(() => {
+    if (!unplayable) return;
+    usePlayer.setState({ notice: "YouTube won’t play this song here. Skipped to the next one." });
+    usePlayer.getState().next();
+  }, [unplayable]);
 
   // Tell the "wrong video" button what's on screen.
   useEffect(() => {
@@ -70,17 +87,19 @@ export default function MusicVideo({ className = "" }) {
         return;
       }
       if (d.event === "onError") setPick({ q, i: i + 1, shownId: null }); // 101/150: embedding blocked
+      if (yt && d.event === "infoDelivery" && d.info) usePlayer.getState().ytReport(d.info);
       if (d.info?.playerState === 1 && !shown) {
-        send("seekTo", [currentPosition(usePlayer.getState()) / 1000, true]); // catch up on load time
+        // Background mode: catch up on load time. Guest mode: the video is the clock, nothing to catch up.
+        if (!yt) send("seekTo", [currentPosition(usePlayer.getState()) / 1000, true]);
         setPick({ q, i, shownId: id });
       }
-      // Ended: loop by hand. YouTube's own loop needs playlist=<id>, which makes it draw
-      // previous/play/next buttons over the video.
-      if (d.info?.playerState === 0) send("seekTo", [0, true]);
+      // Ended: loop by hand (guest mode moves on to the next song instead, in ytReport). YouTube's own
+      // loop needs playlist=<id>, which makes it draw previous/play/next buttons over the video.
+      if (!yt && d.info?.playerState === 0) send("seekTo", [0, true]);
     };
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
-  }, [id, q, i, shown]);
+  }, [id, q, i, shown, yt]);
 
   // Mirror Spotify: play/pause, and jump when the user seeks.
   useEffect(() => {
@@ -89,9 +108,16 @@ export default function MusicVideo({ className = "" }) {
   useEffect(() => {
     if (seekAt) send("seekTo", [currentPosition(usePlayer.getState()) / 1000, true]);
   }, [seekAt]);
+  // Guest mode: the app's volume slider drives the video's sound (re-sent once it plays: commands sent
+  // before the player is ready are dropped).
+  useEffect(() => {
+    if (!yt) return;
+    send("setVolume", [Math.round(volume * 100)]);
+    send(volume > 0 ? "unMute" : "mute");
+  }, [yt, volume, id, shown]);
 
   if (!on || !id) return null;
-  const src = `${relayOrigin()}/yt.html#${id}?autoplay=1&mute=1&controls=1&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&enablejsapi=1&start=${found.start}`;
+  const src = `${relayOrigin()}/yt.html#${id}?autoplay=1&mute=${yt ? 0 : 1}&controls=1&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&enablejsapi=1&start=${found.start}`;
 
   return (
     <div

@@ -73,11 +73,12 @@ const TopBar = ({ nav = [], videoOn, canRejectVideo }) => {
                 {label}
               </button>
             ))}
-            <button onClick={() => usePlayer.getState().toggleVideo()} role="switch" aria-checked={videoOn} className={ITEM}>
+            {/* null: YouTube Music mode, where the video is the player and can't be switched off. */}
+            {videoOn !== null && (<button onClick={() => usePlayer.getState().toggleVideo()} role="switch" aria-checked={videoOn} className={ITEM}>
               <FiVideo className="h-4 w-4" />
               Music video
               <span className={`ml-auto h-2 w-2 rounded-full ${videoOn ? "bg-spotify" : "bg-white/20"}`} aria-hidden />
-            </button>
+            </button>)}
             {canRejectVideo && (
               <button onClick={() => usePlayer.getState().rejectVideo()} className={ITEM}>
                 <FiThumbsDown className="h-4 w-4" />

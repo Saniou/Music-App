@@ -1,10 +1,28 @@
 import NextAuth from "next-auth";
 import SpotifyProvider from "next-auth/providers/spotify";
+import GoogleProvider from "next-auth/providers/google";
 import { refreshSpotifyToken, scopes } from "@/lib/spotify";
+
+// Google (YouTube Music mode): the same refresh-token grant, against Google's endpoint.
+async function refreshGoogleToken(refreshToken) {
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: process.env.GOOGLE_CLIENT_ID,
+      client_secret: process.env.GOOGLE_CLIENT_SECRET,
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+    }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.access_token) throw new Error(`Google token refresh failed (${res.status}): ${data?.error ?? "no token"}`);
+  return data; // { access_token, expires_in }
+}
 
 async function refreshAccessToken(token) {
   try {
-    const refreshedToken = await refreshSpotifyToken(token.refreshToken);
+    const refreshedToken = await (token.provider === "google" ? refreshGoogleToken : refreshSpotifyToken)(token.refreshToken);
 
     return {
       ...token,
@@ -15,7 +33,7 @@ async function refreshAccessToken(token) {
       error: undefined,
     };
   } catch (error) {
-    console.error("Failed to refresh Spotify access token", error);
+    console.error(`Failed to refresh ${token.provider ?? "spotify"} access token`, error);
     return {
       ...token,
       error: "RefreshAccessTokenError",
@@ -35,6 +53,20 @@ export const authOptions = {
         params: { scope: scopes, show_dialog: true },
       },
     }),
+    // YouTube Music mode (pages/youtube.js): the user's playlists and likes through the YouTube Data
+    // API. Only offered when configured (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).
+    ...(process.env.GOOGLE_CLIENT_ID
+      ? [
+          GoogleProvider({
+            clientId: process.env.GOOGLE_CLIENT_ID,
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+            authorization: {
+              // offline + consent: Google only hands out a refresh token on a consent screen.
+              params: { scope: "openid email profile https://www.googleapis.com/auth/youtube.readonly", access_type: "offline", prompt: "consent" },
+            },
+          }),
+        ]
+      : []),
   ],
   secret: process.env.NEXTAUTH_SECRET,
   pages: {
@@ -50,7 +82,8 @@ export const authOptions = {
           refreshToken: account.refresh_token,
           username: account.providerAccountId,
           accessTokenExpires: account.expires_at * 1000,
-          scope: account.scope ?? null, // scopes Spotify actually granted
+          scope: account.scope ?? null, // scopes the provider actually granted
+          provider: account.provider, // "spotify" | "google"
         };
       }
 
@@ -69,6 +102,7 @@ export const authOptions = {
         accessToken: token.accessToken,
         username: token.username,
         scope: token.scope ?? null,
+        provider: token.provider ?? "spotify", // sessions from before Google sign-in existed are Spotify's
       };
       // Use null (not undefined) — getServerSideProps can't serialize undefined.
       session.error = token.error ?? null;

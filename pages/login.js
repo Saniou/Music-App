@@ -4,6 +4,7 @@ import { useRouter } from "next/router";
 import { signIn } from "next-auth/react";
 import { getServerSession } from "next-auth/next";
 import { FaSpotify } from "react-icons/fa";
+import { SiYoutubemusic } from "react-icons/si";
 import { FiAlertCircle, FiFilm, FiLock, FiMaximize2, FiMic } from "react-icons/fi";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
 import { canonicalRedirect } from "@/lib/auth";
@@ -12,7 +13,7 @@ import { DISC_FINISH } from "@/lib/playback";
 // NextAuth sends failed sign-ins here with ?error=<code>.
 const ERRORS = {
   AccessDenied:
-    "Spotify didn’t grant access. While this app is in Development Mode, your account must be added under User Management in the Spotify dashboard.",
+    "Access wasn’t granted. While this app is in testing, your account has to be on its list: User Management in the Spotify dashboard, or Test users on Google’s OAuth consent screen.",
   OAuthCallback: "Spotify sign-in didn’t complete. Please try again.",
   // NextAuth reports Spotify's access_denied (Cancel on the consent screen, or an account not yet
   // allowed in Development Mode) as a generic callback error.
@@ -79,7 +80,11 @@ const Showcase = () => (
   </div>
 );
 
-const Login = () => {
+const BUTTON =
+  "flex items-center justify-center gap-2.5 whitespace-nowrap rounded-full py-3.5 pl-5 pr-6 font-semibold transition-transform duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-base";
+
+// google: whether Google sign-in is configured (GOOGLE_CLIENT_ID), from getServerSideProps.
+const Login = ({ google }) => {
   const router = useRouter();
   // Shown once: read from the URL NextAuth redirected to, then dropped from it, so a refresh or a
   // later visit doesn't bring an old error back.
@@ -115,7 +120,7 @@ const Login = () => {
             {/* pb/px: room for the script's descenders and slant. */}
             <h1 className="px-1 pb-2 font-script text-6xl font-bold leading-none sm:text-7xl">Musify</h1>
             <p className="mt-4 text-xl font-semibold leading-snug sm:text-2xl">
-              Your Spotify, <Sing dur={12} delay={1.2} dim="#fff">played your way.</Sing>
+              Your music, <Sing dur={12} delay={1.2} dim="#fff">played your way.</Sing>
             </p>
             <p className="mt-3 text-sm leading-relaxed text-gray-400 sm:text-[1rem]">
               Lyrics that follow <Sing dur={9} delay={2.2} dim={TEXT_DIM}>every word</Sing>, the song&apos;s{" "}
@@ -132,22 +137,50 @@ const Login = () => {
               ))}
             </ul>
 
-            <button
-              onClick={() => {
-                setError(null);
-                signIn("spotify", { callbackUrl: "/" });
-              }}
-              className="mt-8 flex items-center gap-2.5 rounded-full bg-white py-3.5 pl-5 pr-6 font-semibold text-black shadow-[0_10px_40px_rgba(29,185,84,0.25)] transition-transform duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spotify focus-visible:ring-offset-2 focus-visible:ring-offset-base"
-            >
-              <FaSpotify className="h-5 w-5 text-spotify" aria-hidden />
-              Continue with Spotify
-            </button>
+            <div className="mt-8 flex w-full max-w-xs flex-col gap-3">
+              <button
+                onClick={() => {
+                  setError(null);
+                  signIn("spotify", { callbackUrl: "/" });
+                }}
+                className={`${BUTTON} bg-white text-black shadow-[0_10px_40px_rgba(29,185,84,0.25)] focus-visible:ring-spotify`}
+              >
+                <FaSpotify className="h-5 w-5 text-spotify" aria-hidden />
+                Continue with Spotify
+              </button>
+              {/* Without Google sign-in configured, straight into guest mode (a full page load: the store
+                  must start fresh there). */}
+              {google ? (
+                <button
+                  onClick={() => {
+                    setError(null);
+                    signIn("google", { callbackUrl: "/youtube" });
+                  }}
+                  className={`${BUTTON} bg-white/10 text-white ring-1 ring-white/15 backdrop-blur hover:bg-white/15 focus-visible:ring-white`}
+                >
+                  <SiYoutubemusic className="h-5 w-5 text-[#ff0033]" aria-hidden />
+                  Continue with YouTube Music
+                </button>
+              ) : (
+                // eslint-disable-next-line @next/next/no-html-link-for-pages
+                <a href="/youtube" className={`${BUTTON} bg-white/10 text-white ring-1 ring-white/15 backdrop-blur hover:bg-white/15 focus-visible:ring-white`}>
+                  <SiYoutubemusic className="h-5 w-5 text-[#ff0033]" aria-hidden />
+                  YouTube Music
+                </a>
+              )}
+            </div>
+            {google && (
+              // eslint-disable-next-line @next/next/no-html-link-for-pages
+              <a href="/youtube" className="mt-3 text-sm text-gray-400 underline-offset-4 transition-colors hover:text-white hover:underline">
+                or listen without an account
+              </a>
+            )}
 
-            <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-gray-500">
+            <p className="mt-5 flex items-start gap-2 text-left text-xs leading-relaxed text-gray-500">
               <FiLock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
               <span>
-                <span className="font-semibold text-gray-300">Requires Spotify Premium.</span> Spotify only lets
-                Premium accounts play music in other apps.
+                <span className="font-semibold text-gray-300">Spotify needs Premium</span> to play music in other
+                apps. YouTube Music works with any account, or none.
               </span>
             </p>
 
@@ -161,7 +194,7 @@ const Login = () => {
         </div>
 
         <p className="absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] text-center text-[11px] text-gray-600">
-          Not affiliated with Spotify.
+          Not affiliated with Spotify or YouTube.
         </p>
       </main>
     </>
@@ -174,7 +207,7 @@ export async function getServerSideProps(context) {
   // Already signed in: nothing to do here.
   const session = await getServerSession(context.req, context.res, authOptions);
   if (session) return { redirect: { destination: "/", permanent: false } };
-  return { props: {} };
+  return { props: { google: !!process.env.GOOGLE_CLIENT_ID } };
 }
 
 export default Login;

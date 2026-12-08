@@ -3,6 +3,7 @@ import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import { coverUrl, DISC_FINISH } from "@/lib/playback";
 import { FaSpotify } from "react-icons/fa";
+import { SiYoutubemusic } from "react-icons/si";
 import { BsHeart, BsHeartFill, BsPlayFill, BsPauseFill, BsShare } from "react-icons/bs";
 import { usePlayer } from "@/store/player";
 import useCoverColors from "@/hooks/useCoverColors";
@@ -15,6 +16,7 @@ import PlaybackBar from "./playbackBar";
 const NowPlaying = ({ track, isPlaying, onPlayPause, onNext, onPrev, hasNext, hasPrev, backTo }) => {
   const cover = track?.album?.images?.[0]?.url;
   const spotifyUrl = track?.url;
+  const yt = !!track?.uri?.startsWith("yt:"); // guest mode: a YouTube Music song, no Spotify library
   const { tone } = useCoverColors(coverUrl(track?.album?.images, 64)); // the smallest size is plenty
   const [sharing, setSharing] = useState(false);
   const { openArtist, selectPlaylist, toggleLike, checkLiked } = usePlayer.getState();
@@ -70,8 +72,8 @@ const NowPlaying = ({ track, isPlaying, onPlayPause, onNext, onPrev, hasNext, ha
             spotifyUrl ? "" : "pointer-events-none opacity-40"
           }`}
         >
-          <FaSpotify className="h-4 w-4 text-spotify" />
-          Open in Spotify
+          {yt ? <SiYoutubemusic className="h-4 w-4 text-[#ff0033]" /> : <FaSpotify className="h-4 w-4 text-spotify" />}
+          {yt ? "Open in YouTube Music" : "Open in Spotify"}
         </a>
       </div>
 
@@ -159,7 +161,7 @@ const NowPlaying = ({ track, isPlaying, onPlayPause, onNext, onPrev, hasNext, ha
               <h2 className="line-clamp-2 text-lg font-semibold leading-snug sm:text-xl" title={track?.name}>
                 {track?.name ?? "Nothing playing"}
               </h2>
-              {track?.uri && (
+              {track?.uri && !yt && (
                 <button
                   onClick={() => toggleLike(track)}
                   aria-label={liked ? "Remove from Liked Songs" : "Save to Liked Songs"}

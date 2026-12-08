@@ -23,6 +23,7 @@ function useSpotify() {
       return;
     }
 
+    if (session.user.provider === "google") return; // a YouTube Music session: no Spotify token to use
     spotifyAuth.setAccessToken(session.user.accessToken);
   }, [session]);
 }

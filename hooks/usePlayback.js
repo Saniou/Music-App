@@ -16,6 +16,7 @@ const isIOS = () =>
 
 export default function usePlayback() {
   useEffect(() => {
+    if (usePlayer.getState().source === "youtube") return; // guest mode: the YouTube video plays, no Spotify
     if (isIOS()) {
       usePlayer.setState({ sdkUnsupported: true });
       try {
@@ -107,7 +108,7 @@ export default function usePlayback() {
   // (up to 8s, or longer if Spotify made us back off), so the next song shows right away.
   useEffect(() => {
     const s = usePlayer.getState();
-    if (!s.isPlaying || !s.durationMs || !sleepUri) return;
+    if (!s.isPlaying || !s.durationMs || !sleepUri || s.source === "youtube") return; // guest mode: the video's "ended" moves on
     const left = s.durationMs - currentPosition(s);
     const id = setTimeout(() => usePlayer.getState().syncFromApi({ force: true }), Math.max(0, left + 1200)); // a beat after the end, once Spotify has moved on
     // Spotify sometimes stalls on a finished song (still "playing" it at the end): don't wait with

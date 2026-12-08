@@ -19,5 +19,8 @@ export async function getServerSideProps(context) {
     };
   }
 
+  // Signed in with Google: that's the YouTube Music player.
+  if (session.user?.provider === "google") return { redirect: { destination: "/youtube", permanent: false } };
+
   return { props: { session } };
 }

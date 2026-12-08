@@ -11,6 +11,8 @@ const nextConfig = {
     remotePatterns: [
       { protocol: 'https', hostname: '**.scdn.co' },
       { protocol: 'https', hostname: '**.spotifycdn.com' },
+      { protocol: 'https', hostname: '**.googleusercontent.com' }, // YouTube Music covers
+      { protocol: 'https', hostname: 'i.ytimg.com' }, // YouTube video thumbnails (playlists, likes)
     ],
   },
 };

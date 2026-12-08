@@ -68,6 +68,22 @@ const entryTrack = (entry) => entry?.item ?? entry?.track; // new name, then the
 export const playlistTotal = (p) => p?.items?.total ?? p?.tracks?.total ?? 0;
 export const canReadItems = (p, userId) => !!p && (p.collaborative || p.owner?.id === userId);
 
+// YouTube Music mode (pages/youtube.js) "playlist" ids, loaded by /api/ytm:
+//   ytb:<browseId>  an artist, album or public playlist
+//   ytm:mix · ytm:liked · ytm:pl:<id>  the Google account's mix, likes and playlists
+//   yt:<label>      songs started from search (playTracks), kept as they are
+export const YT_CHART = ["ytb:VLPL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i", "Top 100 Songs Global"];
+export const YT_MINE = [
+  ["ytm:mix", "Mix for you", "Radio from songs you liked"],
+  ["ytm:liked", "Liked music", "Your likes on YouTube"],
+];
+const ytUrl = (id) =>
+  id.startsWith("ytb:")
+    ? `/api/ytm?browse=${encodeURIComponent(id.slice(4))}`
+    : id === "ytm:mix"
+    ? "/api/ytm?mine=mix"
+    : `/api/ytm?mine=list&id=${id === "ytm:liked" ? "LL" : encodeURIComponent(id.slice(7))}`;
+
 // Where the user left off, per Spotify account, in localStorage:
 // { playlistId, playlists: { [id]: { uri, positionMs, discovered? } } }.
 // Browser storage can be missing or throw (private mode, blocked site data): then we just don't resume.
@@ -305,7 +321,86 @@ export const usePlayer = create((set, get) => {
     });
   };
 
+  // Guest mode: the music video *is* the player (components/musicVideo.jsx). Commands only change the
+  // store, the video follows it, and its reports (ytReport) move the clock. lastCommandAt keeps a
+  // report sent just before a command from undoing it.
+  const ytPlay = (i, positionMs = 0) => {
+    const { tracks, track } = get();
+    const t = tracks[i];
+    if (!t) return;
+    const now = Date.now();
+    set({
+      activeIndex: i,
+      track: t,
+      isPlaying: true,
+      positionMs,
+      positionAt: now,
+      durationMs: t.durationMs ?? 0,
+      playingFrom: null,
+      lastCommandAt: now,
+      ...(t.uri === track?.uri && { seekAt: now }), // same song again: the video seeks instead of reloading
+    });
+  };
+  const ytNext = (ended = false) => {
+    const s = get();
+    if (ended && s.repeat === "track") return set({ positionMs: 0, positionAt: Date.now(), seekAt: Date.now(), isPlaying: true });
+    const n = s.tracks.length;
+    if (!n) return;
+    const cur = s.track ? indexOfTrack(s.tracks, s.track) : s.activeIndex - 1;
+    let i = s.shuffle && n > 1 ? (cur + 1 + Math.floor(Math.random() * (n - 1))) % n : cur + 1;
+    if (i >= n) {
+      if (s.repeat !== "context") return set({ isPlaying: false, positionMs: currentPosition(s), positionAt: Date.now() });
+      i = 0;
+    }
+    ytPlay(i);
+  };
+  // Why a Google-account list failed, in words (Google's reason from /api/ytm).
+  const YT_REASONS = {
+    accessNotConfigured: "YouTube Data API v3 isn’t turned on for this app. Enable it in the Google Cloud console (APIs & Services → Library), wait a minute, then reload.",
+    SERVICE_DISABLED: "YouTube Data API v3 isn’t turned on for this app. Enable it in the Google Cloud console (APIs & Services → Library), wait a minute, then reload.",
+    insufficientPermissions: "Google didn’t grant access to your YouTube account. Sign out, sign in with Google again and keep the YouTube permission ticked.",
+    PERMISSION_DENIED: "Google didn’t grant access to your YouTube account. Sign out, sign in with Google again and keep the YouTube permission ticked.",
+    quotaExceeded: "The app’s daily YouTube quota is used up. It resets at midnight Pacific time.",
+  };
+  const selectYouTube = async (id, name) => {
+    set({ playlistId: id, status: "loading", tracks: [], activeIndex: 0, resume: null, statusText: null });
+    try {
+      const r = await fetch(ytUrl(id));
+      const body = await r.json();
+      if (!r.ok)
+        throw Object.assign(new Error("youtube"), {
+          text:
+            YT_REASONS[body.reason] ??
+            (r.status === 401 ? "Your Google sign-in expired. Sign out and sign in again." : `YouTube didn’t return this list (${body.error ?? r.status}).`),
+        });
+      const tracks = body.tracks ?? [];
+      if (get().playlistId !== id) return;
+      set({
+        playlist: { id, uri: id, name: body.name || name || "YouTube Music", images: body.images?.length ? body.images : tracks[0]?.album.images ?? [] },
+        tracks,
+        activeIndex: Math.max(0, indexOfTrack(tracks, get().track)),
+        status: tracks.length ? "ready" : "empty",
+      });
+    } catch (e) {
+      if (get().playlistId !== id) return;
+      set({ status: "error", statusText: e.text ?? "YouTube Music didn’t answer. Try again." });
+    }
+  };
+
   return {
+    source: "spotify", // "youtube" in guest mode (pages/youtube.js)
+    statusText: null, // YouTube Music mode: why the selected list failed (shown instead of Spotify's message)
+
+    // YouTube Music mode, signed in with Google: the account's playlists, in the same list as Spotify's.
+    loadYouTubeLibrary: async () => {
+      if (get().playlists.length) return;
+      try {
+        const { playlists = [] } = await fetch("/api/ytm?mine=playlists").then((r) => r.json());
+        // Shaped like Spotify's for the library menu (playlistTotal reads items.total).
+        set({ playlists: playlists.map((p) => ({ id: `ytm:pl:${p.id}`, name: p.name, images: p.images, items: { total: p.count } })) });
+      } catch {} // the menu just shows no playlists (the selected list explains a failure)
+    },
+
     // Library
     userId: null, // Spotify user id; decides which playlists expose their tracks
     playlists: [],
@@ -363,7 +458,8 @@ export const usePlayer = create((set, get) => {
       }
     },
 
-    selectPlaylist: async (id) => {
+    selectPlaylist: async (id, name) => {
+      if (get().source === "youtube") return selectYouTube(id, name);
       rememberProgress(); // the position in the playlist we're leaving
       set({ playlistId: id, status: "loading", tracks: [], activeIndex: 0, resume: null });
       writeResume(get().userId, (r) => ({ ...r, playlistId: id }));
@@ -444,6 +540,7 @@ export const usePlayer = create((set, get) => {
     playContext,
 
     playIndex: (i, positionMs = 0) => {
+      if (get().source === "youtube") return ytPlay(i, positionMs);
       const { tracks, activeDeviceId, sdkDeviceId, sdkPlayer, status } = get();
       if (status === "context") return playContext(tracks[i]?.uri, positionMs);
       if (i < 0 || i >= tracks.length) return;
@@ -477,6 +574,8 @@ export const usePlayer = create((set, get) => {
       const s = get();
       s.sdkPlayer?.activateElement?.();
       if (!s.track) return s.resumePlayback();
+      if (s.source === "youtube")
+        return set({ isPlaying: !s.isPlaying, positionMs: currentPosition(s), positionAt: Date.now(), lastCommandAt: Date.now() });
       return s.isPlaying
         ? command({ isPlaying: false, positionMs: currentPosition(s), positionAt: Date.now() }, () => player.pause())
         : command({ isPlaying: true, positionAt: Date.now() }, () => player.play());
@@ -484,33 +583,49 @@ export const usePlayer = create((set, get) => {
 
     next: () => {
       const s = get();
+      if (s.source === "youtube") return ytNext();
       if (s.track) return command({}, () => player.next());
       return s.status === "context" ? playContext() : s.playIndex(s.activeIndex + 1);
     },
     prev: () => {
       const s = get();
+      if (s.source === "youtube") {
+        if (s.track && currentPosition(s) > 3000) return s.seek(0); // like any player: first back to the start
+        const cur = s.track ? indexOfTrack(s.tracks, s.track) : s.activeIndex;
+        return ytPlay(Math.max(0, cur - 1));
+      }
       if (s.track) return command({}, () => player.previous());
       return s.status === "context" ? playContext() : s.playIndex(s.activeIndex - 1);
     },
 
     // seekAt: the bar stays where the user put it until Spotify confirms (see reconcilePosition).
     seek: (ms) =>
-      command({ positionMs: ms, positionAt: Date.now(), seekAt: Date.now() }, () => player.seek(ms)),
+      get().source === "youtube"
+        ? set({ positionMs: ms, positionAt: Date.now(), seekAt: Date.now(), lastCommandAt: Date.now() })
+        : command({ positionMs: ms, positionAt: Date.now(), seekAt: Date.now() }, () => player.seek(ms)),
     // volumeHoldUntil: like seek's hold, so a pre-change report doesn't flick the slider back.
     setVolume: (volume) =>
-      command({ volume, volumeHoldUntil: Date.now() + VOLUME_HOLD_MS }, () => player.volume(volume * 100)),
+      get().source === "youtube" ? set({ volume }) : command({ volume, volumeHoldUntil: Date.now() + VOLUME_HOLD_MS }, () => player.volume(volume * 100)),
     toggleShuffle: () => {
       const shuffle = !get().shuffle;
+      if (get().source === "youtube") return set({ shuffle });
       return command({ shuffle }, () => player.shuffle(shuffle));
     },
     cycleRepeat: () => {
       const repeat = nextRepeat(get().repeat);
+      if (get().source === "youtube") return set({ repeat });
       return command({ repeat }, () => player.repeat(repeat));
     },
 
     // Play tracks that aren't the selected collection (search results), as their own queue.
     // `from`: where it was started, for the "Playing from" chip ({ label, artistId?, artistName? }).
     playTracks: (list, i = 0, from = null) => {
+      // YouTube Music mode: the list becomes the timeline (it's the queue there), titled after where it came from.
+      if (get().source === "youtube") {
+        const id = `yt:${from?.label ?? "Search"}`;
+        set({ playlistId: id, playlist: { id, uri: id, name: from?.label ?? "Search", images: list[i]?.album.images ?? [] }, tracks: list, status: "ready" });
+        return ytPlay(i);
+      }
       const { activeDeviceId, sdkDeviceId, sdkPlayer } = get();
       const t = list[i];
       if (!t) return;
@@ -541,7 +656,7 @@ export const usePlayer = create((set, get) => {
     // Liked state per track uri, filled lazily for the playing track.
     liked: {},
     checkLiked: async (uri) => {
-      if (!uri || uri in get().liked || isQuotaExceeded("library")) return; // known, or not worth the quota now
+      if (!uri || uri in get().liked || get().source === "youtube" || isQuotaExceeded("library")) return; // known, or not worth the quota now
       try {
         const [isLiked] = await apiGet(`/me/library/contains?${qs({ uris: uri })}`);
         set((s) => ({ liked: { ...s.liked, [uri]: !!isLiked } }));
@@ -764,6 +879,23 @@ export const usePlayer = create((set, get) => {
       } catch (e) {
         console.warn("Playback state sync failed", e?.body ?? e);
       }
+    },
+
+    // Guest mode: the YouTube player's infoDelivery report ({ playerState, currentTime, duration }).
+    ytReport: (info) => {
+      const s = get();
+      if (s.source !== "youtube" || !s.track) return;
+      if (info.playerState === 0) return ytNext(true); // ended
+      const now = Date.now();
+      const settled = now - s.lastCommandAt > 1500;
+      const patch = {};
+      if (settled && (info.playerState === 1 || info.playerState === 2)) patch.isPlaying = info.playerState === 1;
+      if (info.duration > 0) patch.durationMs = Math.round(info.duration * 1000);
+      if (typeof info.currentTime === "number" && now - s.seekAt > 1500) {
+        patch.positionMs = Math.round(info.currentTime * 1000);
+        patch.positionAt = now;
+      }
+      set(patch);
     },
 
     // withPosition: false for polls (their position is stale, see syncFromApi); events carry a fresh one.

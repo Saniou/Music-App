@@ -63,7 +63,7 @@ const Mini = ({ win }) => {
           <p className="truncate text-sm font-semibold">{track?.name ?? "Nothing playing"}</p>
           <p className="truncate text-xs text-gray-300">{track?.artists?.map((a) => a.name).join(", ")}</p>
         </div>
-        {track && (
+        {track && !track.uri.startsWith("yt:") && (
           <button
             onClick={() => toggleLike(track)}
             aria-label={s.liked ? "Remove from Liked Songs" : "Save to Liked Songs"}
