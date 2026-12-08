@@ -4,7 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
-import { FiAlertCircle, FiBarChart2, FiList, FiLock, FiSearch, FiVideo, FiVideoOff, FiX } from "react-icons/fi";
+import { FiAlertCircle, FiBarChart2, FiList, FiLock, FiSearch, FiThumbsDown, FiVideo, FiVideoOff, FiX } from "react-icons/fi";
 import Equalizer, { Loader } from "./equalizer";
 import Lyrics from "./lyrics";
 import MusicVideo from "./musicVideo";
@@ -47,6 +47,10 @@ const Experience = () => {
   // The server can't read the saved choice: render its default ("on") until hydrated.
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
   const videoOn = usePlayer((s) => s.videoOn) || !hydrated;
+  // A video is on screen for this song and not already marked wrong.
+  const videoOnScreen = usePlayer(
+    (s) => s.videoOn && s.shownVideo?.trackId === s.track?.id && !s.badVideos[s.track?.id]?.includes(s.shownVideo.id)
+  );
   const playingFrom = usePlayer((s) => s.playingFrom);
   // The full playlist object omits the count for playlists the user doesn't own; the library list has it.
   const total = usePlayer((s) => playlistTotal(s.playlists.find((p) => p.id === s.playlistId)) || playlistTotal(s.playlist));
@@ -81,6 +85,7 @@ const Experience = () => {
         l: () => p.toggleLyrics(),
         f: () => p.toggleAmbient(),
         v: () => p.toggleVideo(),
+        n: () => p.rejectVideo(),
         m: () => p.toggleMute(),
         " ": () => p.togglePlay(),
         ArrowRight: () => (e.shiftKey ? p.seekBy(10_000) : p.next()),
@@ -116,6 +121,11 @@ const Experience = () => {
   // Show what Spotify is actually playing; before anything plays, the selected track.
   const shown = view === "player" ? track ?? tracks[activeIndex] ?? null : null;
   const backdrop = shown?.album?.images?.[0]?.url ?? (view === "intro" ? playlist?.images?.[0]?.url : null);
+  // Desktop, while the music video plays: the cover and the lyrics step aside to the edges and turn
+  // in towards the middle like panels around the viewer, and the timeline sinks lower, so the video
+  // gets the centre of the screen. Transforms only, so it glides and costs no layout. The shift is
+  // the side margin minus ~70px (the near edge looks wider in perspective) (row = 448 player + gap + lyrics panel; see usePanelSize in lyrics).
+  const spread = view === "player" && videoOnScreen;
 
   return (
     // dvh: on phones the browser bars come and go; 100vh would push the timeline off screen.
@@ -155,10 +165,21 @@ const Experience = () => {
           >
             {videoOn ? <FiVideo className="h-4 w-4" /> : <FiVideoOff className="h-4 w-4" />}
           </button>
+          {videoOnScreen && (
+            <button
+              onClick={usePlayer.getState().rejectVideo}
+              aria-label="Wrong music video, try another"
+              title="Wrong video? Try another (N)"
+              className="rounded-full p-2 text-gray-300 transition-colors duration-200 hover:bg-white/10 hover:text-white"
+            >
+              <FiThumbsDown className="h-4 w-4" />
+            </button>
+          )}
           </div>
           <TopBar
             nav={HEADER_ACTIONS.map(([view, Icon, label]) => ({ label, Icon, onClick: () => usePlayer.getState().openDrawer(view) }))}
             videoOn={videoOn}
+            canRejectVideo={videoOnScreen}
           />
         </div>
       </header>
@@ -184,8 +205,12 @@ const Experience = () => {
             {view === "player" ? (
               // Desktop: lyrics open beside the player; the panel animates its own width, which glides
               // the player aside (see Lyrics).
-              <div className="flex w-full items-center justify-center">
-                <div className="flex w-full max-w-md justify-center">
+              <div className="flex w-full items-center justify-center lg:[perspective:1400px]">
+                <div
+                  className={`flex w-full max-w-md justify-center transition-transform duration-700 ease-out ${
+                    spread ? "lg:[transform:translateX(calc(304px_-_33vw))_rotateY(24deg)] xl:[transform:translateX(calc(548px_-_50vw))_rotateY(28deg)]" : ""
+                  }`}
+                >
                   <NowPlaying
                     track={shown}
                     isPlaying={isPlaying}
@@ -199,7 +224,13 @@ const Experience = () => {
                     backTo={playingElsewhere && playlist?.name ? { label: playlist.name, onClick: resumePlayback } : null}
                   />
                 </div>
-                <Lyrics track={shown} />
+                <div
+                  className={`transition-transform duration-700 ease-out ${
+                    spread ? "lg:[transform:translateX(calc(33vw_-_304px))_rotateY(-24deg)] xl:[transform:translateX(calc(50vw_-_548px))_rotateY(-28deg)]" : ""
+                  }`}
+                >
+                  <Lyrics track={shown} />
+                </div>
               </div>
             ) : view === "intro" ? (
               <PlayOnlyIntro
@@ -216,7 +247,7 @@ const Experience = () => {
         </AnimatePresence>
       </main>
 
-      <footer className="relative z-10 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 sm:pb-[max(2rem,env(safe-area-inset-bottom))]">
+      <footer className={`relative z-10 transition-transform duration-700 ease-out ${spread ? "lg:translate-y-6" : ""} pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 sm:pb-[max(2rem,env(safe-area-inset-bottom))]`}>
         {status === "context" && playingHere && (
           <PlayOnlyBadge found={tracks.length} total={total} />
         )}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { useSession, signOut } from "next-auth/react";
-import { FiChevronDown, FiLogOut, FiMenu, FiVideo } from "react-icons/fi";
+import { FiChevronDown, FiLogOut, FiMenu, FiThumbsDown, FiVideo } from "react-icons/fi";
 import { BsBell, BsKeyboard } from "react-icons/bs";
 import { usePlayer } from "@/store/player";
 
@@ -11,7 +11,7 @@ const ITEM = "flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm text
 
 // Profile menu. On phones it doubles as the burger: `nav` (the header's drawer buttons) and the video
 // switch, hidden from the header there, head the menu.
-const TopBar = ({ nav = [], videoOn }) => {
+const TopBar = ({ nav = [], videoOn, canRejectVideo }) => {
   const { data: session } = useSession();
   const notifyOn = usePlayer((s) => s.songNotifications);
   // iPhone Safari has no site notifications (only home-screen apps do): no menu item there.
@@ -78,6 +78,12 @@ const TopBar = ({ nav = [], videoOn }) => {
               Music video
               <span className={`ml-auto h-2 w-2 rounded-full ${videoOn ? "bg-spotify" : "bg-white/20"}`} aria-hidden />
             </button>
+            {canRejectVideo && (
+              <button onClick={() => usePlayer.getState().rejectVideo()} className={ITEM}>
+                <FiThumbsDown className="h-4 w-4" />
+                Wrong video
+              </button>
+            )}
             <div className="mx-2 my-1 h-px bg-white/10" />
           </div>
           <button

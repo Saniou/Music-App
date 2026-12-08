@@ -16,7 +16,8 @@ karaoke lyrics, and the song's music video playing behind it all.
 
 - **Music video background.** The current song's music video plays muted behind the player, synced
   with Spotify's play, pause and seek. Turn it on or off with the header button or `V`. The choice is
-  remembered.
+  remembered. Wrong clip? The thumbs-down button or `N` skips to the next one, and that clip stays
+  skipped for the song (after the last one it starts over from the first).
 - **Synced lyrics.** Lines follow the song, with optional word-by-word karaoke fill and romaji for
   Japanese lyrics.
 - **Ambient mode.** A full-screen view for a second screen or a TV: big cover, karaoke lyrics, the
@@ -60,6 +61,7 @@ karaoke lyrics, and the song's music video playing behind it all.
 | `L` | Lyrics |
 | `F` | Ambient mode (full screen) |
 | `V` | Music video background |
+| `N` | Wrong music video: try another |
 | `/` | Search this playlist |
 | `?` | All shortcuts |
 | `Esc` | Close what's open |

@@ -108,9 +108,19 @@ export default function usePlayback() {
   useEffect(() => {
     const s = usePlayer.getState();
     if (!s.isPlaying || !s.durationMs || !sleepUri) return;
-    const ms = s.durationMs - currentPosition(s) + 1200; // a beat after the end, once Spotify has moved on
-    const id = setTimeout(() => usePlayer.getState().syncFromApi({ force: true }), Math.max(0, ms));
-    return () => clearTimeout(id);
+    const left = s.durationMs - currentPosition(s);
+    const id = setTimeout(() => usePlayer.getState().syncFromApi({ force: true }), Math.max(0, left + 1200)); // a beat after the end, once Spotify has moved on
+    // Spotify sometimes stalls on a finished song (still "playing" it at the end): don't wait with
+    // it, move on. Not on repeat-one, where the same song is meant to start over.
+    const stuckId = setTimeout(async () => {
+      await usePlayer.getState().syncFromApi({ force: true });
+      const st = usePlayer.getState();
+      if (st.isPlaying && st.track?.uri === sleepUri && st.repeat !== "track" && currentPosition(st) >= st.durationMs) st.next();
+    }, Math.max(0, left + 4000));
+    return () => {
+      clearTimeout(id);
+      clearTimeout(stuckId);
+    };
   }, [sleepUri, sleepPlaying, sleepClock]);
 
   // A notification per new song while the tab is hidden (opt-in, see toggleSongNotifications).

@@ -614,6 +614,25 @@ export const usePlayer = create((set, get) => {
       set({ videoOn });
       writeUiState({ videoOn });
     },
+    // The video on screen ({ trackId, id }, set once YouTube plays it) and the ones the user marked
+    // wrong for a track (track id → video ids), remembered so they're skipped next time too.
+    shownVideo: null,
+    badVideos: readUiState().badVideos ?? {},
+    rejectVideo: () => {
+      const { track, shownVideo, badVideos } = get();
+      if (!track?.id || shownVideo?.trackId !== track.id) return;
+      const bad = badVideos[track.id] ?? [];
+      if (bad.includes(shownVideo.id)) return;
+      // ponytail: keeps the last 300 tracks with marks, plenty for one browser's localStorage.
+      const next = Object.fromEntries(Object.entries({ ...badVideos, [track.id]: [...bad, shownVideo.id] }).slice(-300));
+      set({ badVideos: next });
+      writeUiState({ badVideos: next });
+    },
+    clearBadVideos: (trackId) => {
+      const { [trackId]: _, ...next } = get().badVideos;
+      set({ badVideos: next });
+      writeUiState({ badVideos: next });
+    },
 
     // Desktop notification for each new song while the tab is in the background (usePlayback).
     songNotifications: readUiState().songNotifications ?? false,
